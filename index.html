@@ -887,21 +887,23 @@
         blackHoles = [{ c: 4, r: 2 }];
         speedBumps = [{ c: 6, r: 1, axis: 'NS' }];
       } else {
-        // PDF p.33 Top — Senior High: Black Hole (3,1), Speed Bumps (6,1), 5cm Bridge (4,3)-(5,3)
+        // PDF p.33 Top — Senior High: Black Hole (3,1), Speed Bumps (6,1), 3-Part 5cm Bridge (5,3)ขึ้น -> (4,3)พื้น -> (3,3)ลง
         setWall(walls, 4, 1, 'N', true);
         setWall(walls, 4, 1, 'E', true);
         setWall(walls, 4, 1, 'S', true);
         setWall(walls, 4, 1, 'W', true);
         setWall(walls, 6, 1, 'W', true);
         setWall(walls, 6, 1, 'E', true);
-        // Guard rails along N side of the 2-tile bridge (4,3)-(5,3)
+        // Guard rails along N side of the 3-part bridge (3,3)-(5,3)
+        setWall(walls, 3, 3, 'N', true);
         setWall(walls, 4, 3, 'N', true);
         setWall(walls, 5, 3, 'N', true);
         blackHoles = [{ c: 3, r: 1 }];
         speedBumps = [{ c: 6, r: 1, axis: 'NS' }];
         bridges = [
-          { c: 5, r: 3, axis: 'EW', slope: 'up',   peakSide: 'W' },
-          { c: 4, r: 3, axis: 'EW', slope: 'down', peakSide: 'E' }
+          { c: 5, r: 3, part: 'up',   dir: 'W' }, // ขึ้นทางซ้าย (E=0 -> W=50)
+          { c: 4, r: 3, part: 'deck', dir: 'W' }, // พื้นสะพานเรียบสูง 5 ซม. (50 mm)
+          { c: 3, r: 3, part: 'down', dir: 'W' }  // ลงทางซ้าย (E=50 -> W=0)
         ];
       }
 
@@ -1093,9 +1095,8 @@
         makeBlock('turn_left', { deg: 90, speed: 45 }),               // face S
         makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (6,3)
         makeBlock('align_border', { backoff: 65, speed: 28 }),
-        makeBlock('turn_right', { deg: 90, speed: 45 }),              // face W facing Bridge!
-        makeBlock('cross_bridge', { mm: 900, upSpeed: 72, downSpeed: 42 }), // Crosses 5cm Bridge (5,3)+(4,3) -> (3,3)!
-        makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (2,3)
+        makeBlock('turn_right', { deg: 90, speed: 45 }),              // face W facing 3-Part Bridge!
+        makeBlock('cross_bridge', { mm: 1200, upSpeed: 72, downSpeed: 42 }), // ขึ้น(5,3) -> พื้น(4,3) -> ลง(3,3) -> (2,3) Drop 3!
         makeBlock('drop_front'),                                      // Drop 3 at (2,3)
         makeBlock('turn_right', { deg: 90, speed: 45 }),              // face N
         makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (2,2)
@@ -1387,21 +1388,40 @@
       return pointOnBlackBorder(x, y, field) || pointInBlackHole(x, y, field);
     }
 
+    const OPP_DIR_LETTER = { N: 'S', S: 'N', E: 'W', W: 'E' };
+
+    function bridgeHighSide(br) {
+      if (!br || br.part === 'deck') return null;
+      return br.part === 'up' ? br.dir : OPP_DIR_LETTER[br.dir];
+    }
+
+    // Returns edge height in mm (0 or 50) for crossing edge `dirLetter`, or -1 if blocked sideways off a sloped ramp
+    function bridgeEdgeHeight(br, dirLetter) {
+      if (!br) return 0;
+      if (br.part === 'deck') return 50;
+      const hi = bridgeHighSide(br);
+      const lo = OPP_DIR_LETTER[hi];
+      if (dirLetter === hi) return 50;
+      if (dirLetter === lo) return 0;
+      return -1; // Side edge of sloped ramp (forbidden!)
+    }
+
     function getElevationAt(x, y, field) {
       const c = Math.min(COLS - 1, Math.max(0, Math.floor(x / CELL_MM)));
       const r = Math.min(ROWS - 1, Math.max(0, Math.floor(y / CELL_MM)));
       const b = field.bridges.find(br => br.c === c && br.r === r);
       if (!b) return 0;
+      const MAX_H = 50; // 5 cm official bridge height
+      if (b.part === 'deck') return MAX_H;
       const lx = x - c * CELL_MM;
       const ly = y - r * CELL_MM;
-      const MAX_H = 50; // 5 cm official bridge height
-      if (b.axis === 'EW') {
-        const frac = (b.peakSide === 'W') ? (1 - lx / CELL_MM) : (lx / CELL_MM);
-        return Math.max(0, Math.min(MAX_H, frac * MAX_H));
-      } else {
-        const frac = (b.peakSide === 'N') ? (1 - ly / CELL_MM) : (ly / CELL_MM);
-        return Math.max(0, Math.min(MAX_H, frac * MAX_H));
-      }
+      const hi = bridgeHighSide(b);
+      let frac = 0;
+      if (hi === 'W') frac = 1 - lx / CELL_MM;
+      else if (hi === 'E') frac = lx / CELL_MM;
+      else if (hi === 'N') frac = 1 - ly / CELL_MM;
+      else frac = ly / CELL_MM; // 'S'
+      return Math.max(0, Math.min(MAX_H, frac * MAX_H));
     }
 
     function isOnSpeedBumpTile(x, y, field) {
@@ -1434,7 +1454,12 @@
       const field = state.field;
       const match = state.match;
 
+      const prevZ = rob.z;
       rob.z = getElevationAt(rob.x, rob.y, field);
+      if (match.running && !match.paused && Math.abs(rob.z - prevZ) > 22) {
+        enforceForcedRetry('ผิดกติกา: หุ่นยนต์ตกจากสะพานหรือชนด้านข้างสะพานสูง 5 ซม. — บังคับ Retry!');
+        return;
+      }
 
       // 1. Sample 4 Front Analog IR Sensors (A0-A3)
       for (let i = 0; i < 4; i++) {
@@ -2171,23 +2196,40 @@
             }
           }
 
-          // 5 cm Bridge ramp (PDF p.31!)
+          // 3-Part 5 cm Bridge (ขึ้น / พื้น / ลง)
           const br = f.bridges.find(b => b.c === c && b.r === r);
           if (br) {
-            const grad = br.axis === 'EW'
-              ? ctx.createLinearGradient(br.peakSide === 'W' ? x + tilePx : x, y, br.peakSide === 'W' ? x : x + tilePx, y)
-              : ctx.createLinearGradient(x, br.peakSide === 'N' ? y + tilePx : y, x, br.peakSide === 'N' ? y : y + tilePx);
-            grad.addColorStop(0, '#e2e8f0');
-            grad.addColorStop(1, '#94a3b8');
-            ctx.fillStyle = grad;
-            ctx.fillRect(x + 2, y + 2, tilePx - 4, tilePx - 4);
-            ctx.strokeStyle = '#475569';
-            ctx.lineWidth = 1.5;
-            ctx.strokeRect(x + 3, y + 3, tilePx - 6, tilePx - 6);
-            ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 12px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText(br.slope === 'up' ? 'สะพาน 5ซม▲' : 'สะพาน 5ซม▼', x + tilePx / 2, y + tilePx / 2 + 4);
+            if (br.part === 'deck') {
+              ctx.fillStyle = '#94a3b8';
+              ctx.fillRect(x + 2, y + 2, tilePx - 4, tilePx - 4);
+              ctx.fillStyle = '#cbd5e1';
+              ctx.fillRect(x + 7, y + 7, tilePx - 14, tilePx - 14);
+              ctx.strokeStyle = '#334155';
+              ctx.lineWidth = 2;
+              ctx.strokeRect(x + 3, y + 3, tilePx - 6, tilePx - 6);
+              ctx.fillStyle = '#0f172a';
+              ctx.font = 'bold 12px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText('พื้นสะพาน', x + tilePx / 2, y + tilePx / 2 - 1);
+              ctx.fillText('5 ซม.', x + tilePx / 2, y + tilePx / 2 + 13);
+            } else {
+              const hi = bridgeHighSide(br);
+              const grad = (hi === 'W' || hi === 'E')
+                ? ctx.createLinearGradient(hi === 'W' ? x + tilePx : x, y, hi === 'W' ? x : x + tilePx, y)
+                : ctx.createLinearGradient(x, hi === 'N' ? y + tilePx : y, x, hi === 'N' ? y : y + tilePx);
+              grad.addColorStop(0, '#f1f5f9');
+              grad.addColorStop(1, '#64748b');
+              ctx.fillStyle = grad;
+              ctx.fillRect(x + 2, y + 2, tilePx - 4, tilePx - 4);
+              ctx.strokeStyle = '#334155';
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(x + 3, y + 3, tilePx - 6, tilePx - 6);
+              const arrows = { N: '↑', E: '→', S: '↓', W: '←' };
+              ctx.fillStyle = '#0f172a';
+              ctx.font = 'bold 12px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText((br.part === 'up' ? 'ขึ้น ' : 'ลง ') + arrows[br.dir], x + tilePx / 2, y + tilePx / 2 + 4);
+            }
           }
 
           // START pad
@@ -2423,16 +2465,26 @@
             }
           }
 
-          // 5 cm 3D Sloped Bridge!
+          // 3-Part 5 cm 3D Bridge (ขึ้น / พื้น / ลง)!
           const br = f.bridges.find(b => b.c === c && b.r === r);
           if (br) {
-            const zW = br.axis === 'EW' ? (br.peakSide === 'W' ? 50 : 0) : 0;
-            const zE = br.axis === 'EW' ? (br.peakSide === 'E' ? 50 : 0) : 0;
-            // Side skirts
-            drawPoly3D([[x0, y0 + 10, 0], [x1, y0 + 10, 0], [x1, y0 + 10, zE], [x0, y0 + 10, zW]], '#64748b', '#334155', 1);
-            drawPoly3D([[x0, y1 - 10, 0], [x1, y1 - 10, 0], [x1, y1 - 10, zE], [x0, y1 - 10, zW]], '#475569', '#334155', 1);
-            // Ramp surface
-            drawPoly3D([[x0, y0 + 10, zW], [x1, y0 + 10, zE], [x1, y1 - 10, zE], [x0, y1 - 10, zW]], '#cbd5e1', '#334155', 1.2);
+            if (br.part === 'deck') {
+              drawBox3D(x0 + 150, y0 + 150, 0, CELL_MM - 12, CELL_MM - 12, 50, 0, '#cbd5e1', '#64748b', '#475569');
+            } else {
+              const hi = bridgeHighSide(br);
+              const zNW = (hi === 'N' || hi === 'W') ? 50 : 0;
+              const zNE = (hi === 'N' || hi === 'E') ? 50 : 0;
+              const zSE = (hi === 'S' || hi === 'E') ? 50 : 0;
+              const zSW = (hi === 'S' || hi === 'W') ? 50 : 0;
+              const p0 = [x0 + 6, y0 + 6], p1 = [x1 - 6, y0 + 6], p2 = [x1 - 6, y1 - 6], p3 = [x0 + 6, y1 - 6];
+              // 4 side skirts
+              drawPoly3D([[p0[0], p0[1], 0], [p1[0], p1[1], 0], [p1[0], p1[1], zNE], [p0[0], p0[1], zNW]], '#64748b', '#334155', 0.9);
+              drawPoly3D([[p1[0], p1[1], 0], [p2[0], p2[1], 0], [p2[0], p2[1], zSE], [p1[0], p1[1], zNE]], '#475569', '#334155', 0.9);
+              drawPoly3D([[p2[0], p2[1], 0], [p3[0], p3[1], 0], [p3[0], p3[1], zSW], [p2[0], p2[1], zSE]], '#64748b', '#334155', 0.9);
+              drawPoly3D([[p3[0], p3[1], 0], [p0[0], p0[1], 0], [p0[0], p0[1], zNW], [p3[0], p3[1], zSW]], '#475569', '#334155', 0.9);
+              // Top ramp surface
+              drawPoly3D([[p0[0], p0[1], zNW], [p1[0], p1[1], zNE], [p2[0], p2[1], zSE], [p3[0], p3[1], zSW]], '#cbd5e1', '#334155', 1.2);
+            }
           }
         }
       }
@@ -2510,15 +2562,17 @@
     // 8. CANVAS INTERACTION (3D DRAG ROTATE + 2D FIELD EDITOR)
     // =========================================================================
     const EDITOR_TOOLS = [
-      { id: 'inspect', label: '🖱️ ปกติ' },
-      { id: 'wall',    label: '⬛ ขีด/ลบเส้นดำ' },
-      { id: 'hole',    label: '🕳️ หลุมดำ' },
-      { id: 'bump',    label: '🪵 ลูกระนาด' },
-      { id: 'bridge',  label: '🌉 สะพาน 5ซม.' },
-      { id: 'cp',      label: '🟡 Check Point' },
-      { id: 'drop',    label: '🟩 จุดปล่อย' },
-      { id: 'start',   label: '🔴 START' },
-      { id: 'erase',   label: '🗑️ ลบวัตถุบนสนาม', danger: true }
+      { id: 'inspect',     label: '🖱️ ปกติ' },
+      { id: 'wall',        label: '⬛ ขีด/ลบเส้นดำ' },
+      { id: 'hole',        label: '🕳️ หลุมดำ' },
+      { id: 'bump',        label: '🪵 ลูกระนาด' },
+      { id: 'bridge_up',   label: '📈 สะพานขึ้น' },
+      { id: 'bridge_deck', label: '🟦 พื้นสะพาน' },
+      { id: 'bridge_down', label: '📉 สะพานลง' },
+      { id: 'cp',          label: '🟡 Check Point' },
+      { id: 'drop',        label: '🟩 จุดปล่อย' },
+      { id: 'start',       label: '🔴 START' },
+      { id: 'erase',       label: '🗑️ ลบวัตถุบนสนาม', danger: true }
     ];
 
     function renderEditorToolbar() {
@@ -2609,16 +2663,22 @@
           f.blackHoles = f.blackHoles.filter(h => !(h.c === c && h.r === r));
           f.speedBumps.push({ c, r, axis: 'NS' });
         }
-      } else if (state.editorTool === 'bridge') {
-        const idx = f.bridges.findIndex(b => b.c === c && b.r === r);
-        if (idx >= 0) {
-          f.bridges.splice(idx, 1);
-        } else if (c + 1 < COLS) {
-          f.blackHoles = f.blackHoles.filter(h => !((h.c === c || h.c === c + 1) && h.r === r));
-          f.bridges = f.bridges.filter(b => !((b.c === c || b.c === c + 1) && b.r === r));
-          setWall(f.walls, c, r, 'E', false);
-          f.bridges.push({ c, r, axis: 'EW', slope: 'down', peakSide: 'E' });
-          f.bridges.push({ c: c + 1, r, axis: 'EW', slope: 'up', peakSide: 'W' });
+      } else if (state.editorTool === 'bridge_up' || state.editorTool === 'bridge_deck' || state.editorTool === 'bridge_down') {
+        const part = state.editorTool === 'bridge_up' ? 'up' : (state.editorTool === 'bridge_deck' ? 'deck' : 'down');
+        const dirsOrder = ['E', 'S', 'W', 'N'];
+        const existingIdx = f.bridges.findIndex(b => b.c === c && b.r === r);
+        f.blackHoles = f.blackHoles.filter(h => !(h.c === c && h.r === r));
+        if (existingIdx >= 0 && f.bridges[existingIdx].part === part) {
+          if (part === 'deck') {
+            f.bridges.splice(existingIdx, 1);
+          } else {
+            const curD = dirsOrder.indexOf(f.bridges[existingIdx].dir);
+            if (curD === 3) f.bridges.splice(existingIdx, 1);
+            else f.bridges[existingIdx].dir = dirsOrder[curD + 1];
+          }
+        } else {
+          if (existingIdx >= 0) f.bridges.splice(existingIdx, 1);
+          f.bridges.push({ c, r, part, dir: 'W' });
         }
       } else if (state.editorTool === 'cp') {
         const idx = f.checkpoints.findIndex(p => p.c === c && p.r === r);
@@ -2656,13 +2716,12 @@
         f.speedBumps = f.speedBumps.filter(s => !(s.c === c && s.r === r));
         if (f.speedBumps.length < beforeB) removed.push('ลูกระนาด');
 
-        // Remove clicked bridge ramp AND its paired half if present
+        // Remove clicked bridge part (ขึ้น / พื้น / ลง) cleanly
         const hitBr = f.bridges.find(b => b.c === c && b.r === r);
         if (hitBr) {
-          const pairC = hitBr.axis === 'EW' ? (hitBr.peakSide === 'E' ? c + 1 : c - 1) : c;
-          const pairR = hitBr.axis === 'NS' ? (hitBr.peakSide === 'S' ? r + 1 : r - 1) : r;
-          f.bridges = f.bridges.filter(b => !((b.c === c && b.r === r) || (b.c === pairC && b.r === pairR)));
-          removed.push('สะพาน 5 ซม.');
+          f.bridges = f.bridges.filter(b => !(b.c === c && b.r === r));
+          const partTh = hitBr.part === 'up' ? 'สะพานขึ้น' : (hitBr.part === 'deck' ? 'พื้นสะพาน' : 'สะพานลง');
+          removed.push(partTh);
         }
 
         const beforeCP = f.checkpoints.length;
@@ -2743,20 +2802,23 @@
           bridges: []
         };
 
-        // Reserve bridge tiles FIRST on Senior High (and open EW entry/exit cleanly!)
+        // Reserve 3-Part Bridge tiles (ขึ้น -> พื้น -> ลง) FIRST on Senior High!
         const used = new Set(['0,3']);
         if (state.grade === 'senior') {
-          const bc = 2 + Math.floor(Math.random() * 3); // 2..4 so bc-1 and bc+2 exist!
+          const bc = 2 + Math.floor(Math.random() * 2); // 2..3 so bc-1 and bc+3 exist cleanly!
           const br = 1 + Math.floor(Math.random() * 2); // 1..2
           setWall(field.walls, bc - 1, br, 'E', false);
-          setWall(field.walls, bc, br, 'E', false);
+          setWall(field.walls, bc,     br, 'E', false);
           setWall(field.walls, bc + 1, br, 'E', false);
+          setWall(field.walls, bc + 2, br, 'E', false);
           field.bridges = [
-            { c: bc, r: br, axis: 'EW', slope: 'down', peakSide: 'E' },
-            { c: bc + 1, r: br, axis: 'EW', slope: 'up', peakSide: 'W' }
+            { c: bc,     r: br, part: 'down', dir: 'W' }, // ลงทางซ้าย (E=50 -> W=0)
+            { c: bc + 1, r: br, part: 'deck', dir: 'W' }, // พื้นสะพานเรียบสูง 5 ซม.
+            { c: bc + 2, r: br, part: 'up',   dir: 'W' }  // ขึ้นทางซ้าย (E=0 -> W=50)
           ];
           used.add(`${bc},${br}`);
           used.add(`${bc + 1},${br}`);
+          used.add(`${bc + 2},${br}`);
         }
 
         // Pick distinct candidate cells excluding START & Bridge tiles
@@ -2853,9 +2915,12 @@
     function fieldIsSpeedBump(f, c, r) {
       return f.speedBumps.some(s => s.c === c && s.r === r);
     }
-    function dirAllowedOnBridge(br, d) {
-      if (!br) return true;
-      return br.axis === 'EW' ? (d === 1 || d === 3) : (d === 0 || d === 2);
+    function canCrossBridgeStep(f, c, r, nc, nr, d) {
+      const dirL = DIR_LETTERS[d];
+      const oppL = DIR_LETTERS[(d + 2) & 3];
+      const hOut = bridgeEdgeHeight(fieldGetBridge(f, c, r), dirL);
+      const hIn  = bridgeEdgeHeight(fieldGetBridge(f, nc, nr), oppL);
+      return hOut >= 0 && hIn >= 0 && hOut === hIn;
     }
 
     function solveFieldDijkstra(f, startC, startR, startDir) {
@@ -2883,8 +2948,9 @@
         const d = u & 3;
         const brHere = fieldGetBridge(f, c, r);
 
-        // In-place turns (FORBIDDEN on top of a sloped bridge!)
-        if (!brHere) {
+        // In-place turns allowed on flat ground AND on flat 5cm Bridge Deck (`deck`),
+        // FORBIDDEN on sloped Ramp Up / Ramp Down!
+        if (!brHere || brHere.part === 'deck') {
           const turnOps = [[1, 7], [3, 7], [2, 12]];
           for (const [delta, cost] of turnOps) {
             const nd = (d + delta) & 3;
@@ -2893,16 +2959,16 @@
           }
         }
 
-        // Step forward into adjacent safe tile (no black border, no Black Hole, bridge-axis safe!)
+        // Step forward into adjacent safe tile (no black border, no Black Hole, exact bridge elevation match!)
         if (!f.walls[r][c][DIR_LETTERS[d]]) {
           const nc = c + NAV_DIRS[d].dc;
           const nr = r + NAV_DIRS[d].dr;
           if (nc >= 0 && nc < COLS && nr >= 0 && nr < ROWS && !fieldIsBlackHole(f, nc, nr)) {
-            const brNext = fieldGetBridge(f, nc, nr);
-            if (dirAllowedOnBridge(brHere, d) && dirAllowedOnBridge(brNext, d)) {
+            if (canCrossBridgeStep(f, c, r, nc, nr, d)) {
+              const brNext = fieldGetBridge(f, nc, nr);
               const isBr = !!(brHere || brNext);
               const isSb = fieldIsSpeedBump(f, c, r) || fieldIsSpeedBump(f, nc, nr);
-              const stepCost = isBr ? 22 : (isSb ? 15 : 10);
+              const stepCost = isBr ? 20 : (isSb ? 15 : 10);
               const v = sid(nc, nr, d);
               if (bestD + stepCost < dist[v]) { dist[v] = bestD + stepCost; parent[v] = u; }
             }
