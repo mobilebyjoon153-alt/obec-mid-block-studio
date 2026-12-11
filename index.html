@@ -277,16 +277,53 @@
           </div>
         </div>
 
-        <!-- Interactive Field Editor Bar -->
-        <div class="mt-2.5 pt-2.5 border-t border-[var(--border)]">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-            <span class="text-xs font-bold text-[var(--muted-foreground)]">🛠️ เครื่องมือแก้ไขสนาม (โหมด 2D):</span>
-            <label class="flex items-center gap-1.5 text-xs cursor-pointer">
-              <input id="chkRealisticDrift" type="checkbox" onchange="toggleRealisticDrift(this.checked)" class="accent-amber-500" />
-              <span>จำลองล้อ 2WD เพี้ยนเล็กน้อย (ทดสอบบล็อกปรับตรงขอบดำ)</span>
-            </label>
+        <!-- Interactive Field Drawing & Auto-Codegen Bar -->
+        <div class="mt-2.5 pt-2.5 border-t border-[var(--border)] space-y-2.5">
+          <!-- Auto-Codegen Highlight Strip -->
+          <div class="rounded-xl border border-blue-500/35 bg-blue-500/10 p-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div>
+                <div class="text-xs font-extrabold flex items-center gap-1.5">
+                  <span>🎨</span> วาดสนามเอง &amp; เจนบล็อก/โค้ด C++ อัตโนมัติ (Auto-Solver 100 คะแนน)
+                </div>
+                <div class="text-xs text-[var(--muted-foreground)]">
+                  เลือกเครื่องมือด้านล่างคลิกวาดสนาม (โหมด 2D) แล้วกดปุ่มเจนโค้ด — ระบบจะคำนวณเส้นทางที่เร็วที่สุดและถูกกติกา สพฐ. 100% ให้ทันที
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button onclick="autoGenerateMissionFromField(false)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 shadow-sm transition">
+                  ✨ เจนบล็อก &amp; โค้ด C++ จากสนามนี้
+                </button>
+                <button onclick="autoGenerateMissionFromField(true)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition">
+                  🚀 เจนโค้ด + รันทดสอบทันที
+                </button>
+              </div>
+            </div>
+
+            <!-- Drawing Tools -->
+            <div id="editorToolBar" class="flex flex-wrap gap-1.5 mb-2"></div>
+
+            <!-- Auto-Codegen Options + Clear Field + Drift Toggle -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--border)]/60 text-xs">
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center gap-1.5 cursor-pointer">
+                  <input id="chkAutoAlign" type="checkbox" checked class="accent-blue-500" />
+                  <span>ใส่บล็อกปรับตรงขอบดำอัตโนมัติ</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer">
+                  <input id="chkAutoReturnHome" type="checkbox" checked class="accent-emerald-500" />
+                  <span>จบด้วยบล็อกกลับบ้าน (<code>midReturnHome</code>)</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer">
+                  <input id="chkRealisticDrift" type="checkbox" onchange="toggleRealisticDrift(this.checked)" class="accent-amber-500" />
+                  <span>จำลองล้อ 2WD เพี้ยน</span>
+                </label>
+              </div>
+              <button onclick="clearFieldBlank()" class="px-2.5 py-1 rounded-md text-xs font-semibold border border-rose-500/35 bg-rose-500/12 text-rose-500 hover:bg-rose-500/25 transition">
+                🧹 ล้างสนามว่าง (เริ่มวาดใหม่)
+              </button>
+            </div>
           </div>
-          <div id="editorToolBar" class="flex flex-wrap gap-1.5"></div>
         </div>
 
         <!-- Simulation Event Log -->
@@ -2542,19 +2579,34 @@
         }
         setWall(f.walls, c, r, dir, !f.walls[r][c][dir]);
       } else if (state.editorTool === 'hole') {
+        if (f.start.c === c && f.start.r === r) {
+          addLog('⚠️ ไม่สามารถวางหลุมดำทับจุด START ได้', 'warn');
+          return;
+        }
         const idx = f.blackHoles.findIndex(h => h.c === c && h.r === r);
         if (idx >= 0) f.blackHoles.splice(idx, 1);
-        else f.blackHoles.push({ c, r });
+        else {
+          f.checkpoints = f.checkpoints.filter(p => !(p.c === c && p.r === r));
+          f.dropZones = f.dropZones.filter(d => !(d.c === c && d.r === r));
+          f.speedBumps = f.speedBumps.filter(s => !(s.c === c && s.r === r));
+          f.bridges = f.bridges.filter(b => !(b.c === c && b.r === r));
+          f.blackHoles.push({ c, r });
+        }
       } else if (state.editorTool === 'bump') {
         const idx = f.speedBumps.findIndex(s => s.c === c && s.r === r);
         if (idx >= 0) f.speedBumps.splice(idx, 1);
-        else f.speedBumps.push({ c, r, axis: 'NS' });
+        else {
+          f.blackHoles = f.blackHoles.filter(h => !(h.c === c && h.r === r));
+          f.speedBumps.push({ c, r, axis: 'NS' });
+        }
       } else if (state.editorTool === 'bridge') {
         const idx = f.bridges.findIndex(b => b.c === c && b.r === r);
         if (idx >= 0) {
           f.bridges.splice(idx, 1);
         } else if (c + 1 < COLS) {
+          f.blackHoles = f.blackHoles.filter(h => !((h.c === c || h.c === c + 1) && h.r === r));
           f.bridges = f.bridges.filter(b => !((b.c === c || b.c === c + 1) && b.r === r));
+          setWall(f.walls, c, r, 'E', false);
           f.bridges.push({ c, r, axis: 'EW', slope: 'down', peakSide: 'E' });
           f.bridges.push({ c: c + 1, r, axis: 'EW', slope: 'up', peakSide: 'W' });
         }
@@ -2589,91 +2641,529 @@
     }
 
     function randomizeField() {
-      const f = createEmptyWalls();
-      const field = {
-        grade: state.grade,
-        walls: f,
-        start: { c: 0, r: 3, headingDeg: -90 },
-        checkpoints: [],
-        dropZones: [],
-        blackHoles: [],
-        speedBumps: [],
-        bridges: []
-      };
-
-      // Randomize a clean connected maze (randomized DFS spanning tree + extra loops)
-      const allWalls = createEmptyWalls();
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          if (c < COLS - 1) setWall(allWalls, c, r, 'E', true);
-          if (r < ROWS - 1) setWall(allWalls, c, r, 'S', true);
-        }
-      }
-      const vis = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
-      const stack = [{ c: 0, r: 3 }];
-      vis[3][0] = true;
-      const dirs = [
-        { d: 'N', dc: 0, dr: -1 }, { d: 'E', dc: 1, dr: 0 },
-        { d: 'S', dc: 0, dr: 1 },  { d: 'W', dc: -1, dr: 0 }
-      ];
-      while (stack.length) {
-        const cur = stack[stack.length - 1];
-        const nbrs = dirs.map(x => ({ ...x, nc: cur.c + x.dc, nr: cur.r + x.dr }))
-          .filter(x => x.nc >= 0 && x.nc < COLS && x.nr >= 0 && x.nr < ROWS && !vis[x.nr][x.nc]);
-        if (!nbrs.length) { stack.pop(); continue; }
-        const pick = nbrs[Math.floor(Math.random() * nbrs.length)];
-        setWall(allWalls, cur.c, cur.r, pick.d, false);
-        vis[pick.nr][pick.nc] = true;
-        stack.push({ c: pick.nc, r: pick.nr });
-      }
-      // Open ~12 extra internal edges so it resembles real OBEC multi-lane fields
-      for (let k = 0; k < 12; k++) {
-        const c = Math.floor(Math.random() * (COLS - 1));
-        const r = Math.floor(Math.random() * (ROWS - 1));
-        setWall(allWalls, c, r, Math.random() < 0.5 ? 'E' : 'S', false);
-      }
-      field.walls = allWalls;
-
-      // Pick distinct candidate cells excluding START (0,3)
-      const pool = [];
-      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (!(c === 0 && r === 3)) pool.push({ c, r });
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-      }
-      field.checkpoints = [
-        { id: 'cp1', ...pool[0] },
-        { id: 'cp2', ...pool[1] }
-      ];
       const sides = ['N', 'E', 'S', 'W'];
-      field.dropZones = [0, 1, 2, 3].map(i => ({
-        id: 'dz' + (i + 1),
-        ...pool[2 + i],
-        greenSide: sides[Math.floor(Math.random() * 4)]
-      }));
-      field.blackHoles = [pool[6]];
-      if (state.grade === 'junior' || state.grade === 'senior') {
-        field.speedBumps = [{ ...pool[7], axis: 'NS' }];
-      }
-      if (state.grade === 'senior') {
-        const bc = 2 + Math.floor(Math.random() * 4);
-        const br = 1 + Math.floor(Math.random() * 2);
-        setWall(field.walls, bc, br, 'E', false);
-        field.bridges = [
-          { c: bc, r: br, axis: 'EW', slope: 'down', peakSide: 'E' },
-          { c: bc + 1, r: br, axis: 'EW', slope: 'up', peakSide: 'W' }
+      const sideToDir = { N: 0, E: 1, S: 2, W: 3 };
+      let bestField = null;
+
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const allWalls = createEmptyWalls();
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (c < COLS - 1) setWall(allWalls, c, r, 'E', true);
+            if (r < ROWS - 1) setWall(allWalls, c, r, 'S', true);
+          }
+        }
+        const vis = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+        const stack = [{ c: 0, r: 3 }];
+        vis[3][0] = true;
+        const dirs = [
+          { d: 'N', dc: 0, dr: -1 }, { d: 'E', dc: 1, dr: 0 },
+          { d: 'S', dc: 0, dr: 1 },  { d: 'W', dc: -1, dr: 0 }
         ];
+        while (stack.length) {
+          const cur = stack[stack.length - 1];
+          const nbrs = dirs.map(x => ({ ...x, nc: cur.c + x.dc, nr: cur.r + x.dr }))
+            .filter(x => x.nc >= 0 && x.nc < COLS && x.nr >= 0 && x.nr < ROWS && !vis[x.nr][x.nc]);
+          if (!nbrs.length) { stack.pop(); continue; }
+          const pick = nbrs[Math.floor(Math.random() * nbrs.length)];
+          setWall(allWalls, cur.c, cur.r, pick.d, false);
+          vis[pick.nr][pick.nc] = true;
+          stack.push({ c: pick.nc, r: pick.nr });
+        }
+        // Open ~14 extra internal edges for realistic OBEC multi-lane loops
+        for (let k = 0; k < 14; k++) {
+          const c = Math.floor(Math.random() * (COLS - 1));
+          const r = Math.floor(Math.random() * (ROWS - 1));
+          setWall(allWalls, c, r, Math.random() < 0.5 ? 'E' : 'S', false);
+        }
+
+        const field = {
+          grade: state.grade,
+          walls: allWalls,
+          start: { c: 0, r: 3, headingDeg: -90 },
+          checkpoints: [],
+          dropZones: [],
+          blackHoles: [],
+          speedBumps: [],
+          bridges: []
+        };
+
+        // Reserve bridge tiles FIRST on Senior High (and open EW entry/exit cleanly!)
+        const used = new Set(['0,3']);
+        if (state.grade === 'senior') {
+          const bc = 2 + Math.floor(Math.random() * 3); // 2..4 so bc-1 and bc+2 exist!
+          const br = 1 + Math.floor(Math.random() * 2); // 1..2
+          setWall(field.walls, bc - 1, br, 'E', false);
+          setWall(field.walls, bc, br, 'E', false);
+          setWall(field.walls, bc + 1, br, 'E', false);
+          field.bridges = [
+            { c: bc, r: br, axis: 'EW', slope: 'down', peakSide: 'E' },
+            { c: bc + 1, r: br, axis: 'EW', slope: 'up', peakSide: 'W' }
+          ];
+          used.add(`${bc},${br}`);
+          used.add(`${bc + 1},${br}`);
+        }
+
+        // Pick distinct candidate cells excluding START & Bridge tiles
+        const pool = [];
+        for (let r = 0; r < ROWS; r++) {
+          for (let c = 0; c < COLS; c++) {
+            if (!used.has(`${c},${r}`)) pool.push({ c, r });
+          }
+        }
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        field.checkpoints = [
+          { id: 'cp1', ...pool[0] },
+          { id: 'cp2', ...pool[1] }
+        ];
+        field.dropZones = [0, 1, 2, 3].map(i => ({
+          id: 'dz' + (i + 1),
+          ...pool[2 + i],
+          greenSide: sides[Math.floor(Math.random() * 4)]
+        }));
+        field.blackHoles = [pool[6]];
+        if (state.grade === 'junior' || state.grade === 'senior') {
+          field.speedBumps = [{ ...pool[7], axis: 'NS' }];
+        }
+
+        // Verify 100% reachability of ALL 2 Check Points & ALL 4 Drop Zones!
+        const dk = solveFieldDijkstra(field, 0, 3, 0);
+        let allOk = true;
+        for (const cp of field.checkpoints) {
+          let reach = false;
+          for (let d = 0; d < 4; d++) if (dk.dist[dk.sid(cp.c, cp.r, d)] < 1e8) reach = true;
+          if (!reach) { allOk = false; break; }
+        }
+        if (allOk) {
+          for (const dz of field.dropZones) {
+            const fd = sideToDir[dz.greenSide];
+            const rd = (fd + 2) & 3;
+            if (dk.dist[dk.sid(dz.c, dz.r, fd)] >= 1e8 && dk.dist[dk.sid(dz.c, dz.r, rd)] >= 1e8) {
+              allOk = false; break;
+            }
+          }
+        }
+        if (allOk) { bestField = field; break; }
       }
 
-      state.field = field;
+      state.field = bestField || getOfficialField(state.grade);
       resetMatchFull();
-      addLog(`🎲 สุ่มสนามระดับ ${gradeLabel(state.grade)} ใหม่แล้ว (2 CP, 4 จุดปล่อย, 100 คะแนน)`, 'info');
+      addLog(`🎲 สุ่มสนามระดับ ${gradeLabel(state.grade)} ใหม่แล้ว (รับประกันผ่านครบ 100 คะแนน — กด "✨ เจนบล็อก & โค้ด C++ จากสนามนี้" ได้เลย!)`, 'info');
     }
 
     function resetOfficialField() {
       state.field = getOfficialField(state.grade);
       resetMatchFull();
       addLog(`📐 โหลดสนามมาตรฐานตามเอกสารกติกา PDF (${gradeLabel(state.grade)})`, 'info');
+    }
+
+    function clearFieldBlank() {
+      state.field = {
+        grade: state.grade,
+        walls: createEmptyWalls(),
+        start: { c: 0, r: 3, headingDeg: -90 },
+        checkpoints: [
+          { id: 'cp1', c: 3, r: 0 },
+          { id: 'cp2', c: 6, r: 2 }
+        ],
+        dropZones: [
+          { id: 'dz1', c: 5, r: 0, greenSide: 'N' },
+          { id: 'dz2', c: 7, r: 3, greenSide: 'S' },
+          { id: 'dz3', c: 2, r: 3, greenSide: 'S' },
+          { id: 'dz4', c: 1, r: 1, greenSide: 'W' }
+        ],
+        blackHoles: [],
+        speedBumps: [],
+        bridges: []
+      };
+      setEditorTool('wall');
+      resetMatchFull();
+      addLog('🧹 ล้างเป็นสนามว่างพร้อมวาดเส้นดำ อุปสรรค และย้ายจุดต่าง ๆ — วาดเสร็จแล้วกด "✨ เจนบล็อก & โค้ด C++ จากสนามนี้" ได้เลย!', 'info');
+    }
+
+    // =========================================================================
+    // 8B. AUTO-SOLVER & BLOCK CODE GENERATOR FOR ANY DRAWN OBEC FIELD (100 PTS!)
+    // =========================================================================
+    const DIR_LETTERS = ['N', 'E', 'S', 'W'];
+
+    function fieldIsBlackHole(f, c, r) {
+      return f.blackHoles.some(h => h.c === c && h.r === r);
+    }
+    function fieldGetBridge(f, c, r) {
+      return f.bridges.find(b => b.c === c && b.r === r) || null;
+    }
+    function fieldIsSpeedBump(f, c, r) {
+      return f.speedBumps.some(s => s.c === c && s.r === r);
+    }
+    function dirAllowedOnBridge(br, d) {
+      if (!br) return true;
+      return br.axis === 'EW' ? (d === 1 || d === 3) : (d === 0 || d === 2);
+    }
+
+    function solveFieldDijkstra(f, startC, startR, startDir) {
+      const totalStates = COLS * ROWS * 4;
+      const INF = 1e9;
+      const dist = new Float64Array(totalStates).fill(INF);
+      const parent = new Int32Array(totalStates).fill(-1);
+      const vis = new Uint8Array(totalStates);
+      const sid = (c, r, d) => ((r * COLS + c) << 2) | (d & 3);
+
+      const initS = sid(startC, startR, startDir);
+      dist[initS] = 0;
+
+      for (let iter = 0; iter < totalStates; iter++) {
+        let u = -1, bestD = INF;
+        for (let s = 0; s < totalStates; s++) {
+          if (!vis[s] && dist[s] < bestD) { bestD = dist[s]; u = s; }
+        }
+        if (u < 0) break;
+        vis[u] = 1;
+
+        const cellIdx = u >> 2;
+        const c = cellIdx % COLS;
+        const r = Math.floor(cellIdx / COLS);
+        const d = u & 3;
+        const brHere = fieldGetBridge(f, c, r);
+
+        // In-place turns (FORBIDDEN on top of a sloped bridge!)
+        if (!brHere) {
+          const turnOps = [[1, 7], [3, 7], [2, 12]];
+          for (const [delta, cost] of turnOps) {
+            const nd = (d + delta) & 3;
+            const v = sid(c, r, nd);
+            if (bestD + cost < dist[v]) { dist[v] = bestD + cost; parent[v] = u; }
+          }
+        }
+
+        // Step forward into adjacent safe tile (no black border, no Black Hole, bridge-axis safe!)
+        if (!f.walls[r][c][DIR_LETTERS[d]]) {
+          const nc = c + NAV_DIRS[d].dc;
+          const nr = r + NAV_DIRS[d].dr;
+          if (nc >= 0 && nc < COLS && nr >= 0 && nr < ROWS && !fieldIsBlackHole(f, nc, nr)) {
+            const brNext = fieldGetBridge(f, nc, nr);
+            if (dirAllowedOnBridge(brHere, d) && dirAllowedOnBridge(brNext, d)) {
+              const isBr = !!(brHere || brNext);
+              const isSb = fieldIsSpeedBump(f, c, r) || fieldIsSpeedBump(f, nc, nr);
+              const stepCost = isBr ? 22 : (isSb ? 15 : 10);
+              const v = sid(nc, nr, d);
+              if (bestD + stepCost < dist[v]) { dist[v] = bestD + stepCost; parent[v] = u; }
+            }
+          }
+        }
+      }
+      return { dist, parent, sid };
+    }
+
+    function reconstructFieldSteps(f, dijk, startC, startR, startDir, goalC, goalR, goalDir) {
+      const initS = dijk.sid(startC, startR, startDir);
+      let cur = dijk.sid(goalC, goalR, goalDir);
+      if (dijk.dist[cur] >= 1e8) return null;
+
+      const states = [];
+      while (cur !== initS && cur >= 0) {
+        states.push(cur);
+        cur = dijk.parent[cur];
+      }
+      states.push(initS);
+      states.reverse();
+
+      const steps = [];
+      for (let i = 1; i < states.length; i++) {
+        const prev = states[i - 1], next = states[i];
+        const pCell = prev >> 2, nCell = next >> 2;
+        const pc = pCell % COLS, pr = Math.floor(pCell / COLS), pd = prev & 3;
+        const nc = nCell % COLS, nr = Math.floor(nCell / COLS), nd = next & 3;
+        if (pCell === nCell) {
+          steps.push({ kind: 'turn', c: pc, r: pr, fromDir: pd, toDir: nd });
+        } else {
+          const isBr = !!(fieldGetBridge(f, pc, pr) || fieldGetBridge(f, nc, nr));
+          const isSb = fieldIsSpeedBump(f, pc, pr) || fieldIsSpeedBump(f, nc, nr);
+          const terrain = isBr ? 3 : (isSb ? 2 : 1);
+          steps.push({ kind: 'move', fromC: pc, fromR: pr, toC: nc, toR: nr, dir: nd, terrain });
+        }
+      }
+      return steps;
+    }
+
+    function autoGenerateMissionFromField(autoRun = false) {
+      const f = state.field;
+      const startC = f.start.c;
+      const startR = f.start.r;
+      const startDir = headingToNavDir(f.start.headingDeg);
+      const useAutoAlign = document.getElementById('chkAutoAlign') ? document.getElementById('chkAutoAlign').checked : true;
+      const useSmartHome = document.getElementById('chkAutoReturnHome') ? document.getElementById('chkAutoReturnHome').checked : true;
+
+      if (fieldIsBlackHole(f, startC, startR)) {
+        addLog('❌ จุด START อยู่ทับหลุมดำ กรุณาย้ายจุด START ก่อนเจนโค้ดครับ', 'err');
+        return false;
+      }
+
+      // 1. Gather all targets (Check Points + Green Drop Zones)
+      const sideToDir = { N: 0, E: 1, S: 2, W: 3 };
+      const allTargets = [];
+      for (const cp of f.checkpoints) {
+        allTargets.push({ kind: 'cp', id: cp.id, c: cp.c, r: cp.r, validDirs: [0, 1, 2, 3] });
+      }
+      for (const dz of f.dropZones) {
+        const frontD = sideToDir[dz.greenSide] ?? 2;
+        const rearD = (frontD + 2) & 3;
+        allTargets.push({ kind: 'dz', id: dz.id, c: dz.c, r: dz.r, frontDir: frontD, rearDir: rearD, validDirs: [frontD, rearD] });
+      }
+
+      // 2. Reachability check from START
+      const startDijk = solveFieldDijkstra(f, startC, startR, startDir);
+      const targets = [];
+      const unreachable = [];
+      for (const t of allTargets) {
+        if (fieldIsBlackHole(f, t.c, t.r)) { unreachable.push(t); continue; }
+        let ok = false;
+        for (const d of t.validDirs) {
+          if (startDijk.dist[startDijk.sid(t.c, t.r, d)] < 1e8) { ok = true; break; }
+        }
+        if (ok) targets.push(t);
+        else unreachable.push(t);
+      }
+
+      if (unreachable.length > 0) {
+        addLog(`⚠️ พบ ${unreachable.length} จุดที่ถูกเส้นดำปิดล้อมเข้าไม่ได้: ${unreachable.map(t => `(${t.c},${t.r})`).join(', ')}`, 'warn');
+      }
+      if (targets.length === 0) {
+        addLog('⚠️ ไม่พบ Check Point หรือจุดปล่อยที่เข้าถึงได้จาก START — กรุณาวางจุดเป้าหมายก่อนครับ', 'warn');
+        return false;
+      }
+
+      // 3. Precompute all-pairs shortest distances (node 0 = START, 1..K = targets)
+      const K = targets.length;
+      const nodes = [{ kind: 'start', c: startC, r: startR, validDirs: [startDir] }, ...targets];
+      const dijks = Array.from({ length: K + 1 }, () => [null, null, null, null]);
+      dijks[0][startDir] = startDijk;
+      for (let i = 1; i <= K; i++) {
+        for (const d of nodes[i].validDirs) {
+          dijks[i][d] = solveFieldDijkstra(f, nodes[i].c, nodes[i].r, d);
+        }
+      }
+
+      // 4. Exact Bitmask DP over (mask, lastNode, dir, frontUsed) respecting Front/Rear magazine limits!
+      const maxF = Math.min(state.loadFrontMax, 10);
+      const maxR = Math.min(state.loadRearMax, 10);
+      const totalMasks = 1 << K;
+      const INF = 1e9;
+      const dzCount = targets.filter(t => t.kind === 'dz').length;
+      const maxFDim = dzCount + 1;
+      const dpSize = totalMasks * (K + 1) * 4 * maxFDim;
+      const dp = new Float64Array(dpSize).fill(INF);
+      const dpPrev = new Int32Array(dpSize).fill(-1);
+      const dpDropChoice = new Int8Array(dpSize).fill(0); // 1=front, 2=rear
+
+      const idxDP = (mask, node, d, fUsed) => (((mask * (K + 1) + node) * 4 + d) * maxFDim + fUsed);
+
+      // Seed transitions from START -> first target
+      for (let t = 0; t < K; t++) {
+        const tgt = targets[t];
+        const mask = 1 << t;
+        for (const d of tgt.validDirs) {
+          const c = startDijk.dist[startDijk.sid(tgt.c, tgt.r, d)];
+          if (c >= 1e8) continue;
+          if (tgt.kind === 'cp') {
+            const kIdx = idxDP(mask, t + 1, d, 0);
+            if (c < dp[kIdx]) { dp[kIdx] = c; dpPrev[kIdx] = idxDP(0, 0, startDir, 0); dpDropChoice[kIdx] = 0; }
+          } else {
+            const useFront = (d === tgt.frontDir);
+            const fU = useFront ? 1 : 0;
+            const rU = useFront ? 0 : 1;
+            if (fU <= maxF && rU <= maxR) {
+              const kIdx = idxDP(mask, t + 1, d, fU);
+              if (c < dp[kIdx]) { dp[kIdx] = c; dpPrev[kIdx] = idxDP(0, 0, startDir, 0); dpDropChoice[kIdx] = useFront ? 1 : 2; }
+            }
+          }
+        }
+      }
+
+      // DP transitions
+      for (let mask = 1; mask < totalMasks; mask++) {
+        // Count how many drop zones are already visited in mask
+        let dzDone = 0;
+        for (let b = 0; b < K; b++) if ((mask & (1 << b)) && targets[b].kind === 'dz') dzDone++;
+
+        for (let curN = 1; curN <= K; curN++) {
+          if (!(mask & (1 << (curN - 1)))) continue;
+          for (const curD of nodes[curN].validDirs) {
+            const dk = dijks[curN][curD];
+            if (!dk) continue;
+            for (let fU = 0; fU <= Math.min(dzDone, maxF); fU++) {
+              const rU = dzDone - fU;
+              if (rU > maxR) continue;
+              const baseCost = dp[idxDP(mask, curN, curD, fU)];
+              if (baseCost >= 1e8) continue;
+
+              for (let nxt = 0; nxt < K; nxt++) {
+                if (mask & (1 << nxt)) continue;
+                const tgt = targets[nxt];
+                const nMask = mask | (1 << nxt);
+                for (const nd of tgt.validDirs) {
+                  const leg = dk.dist[dk.sid(tgt.c, tgt.r, nd)];
+                  if (leg >= 1e8) continue;
+                  if (tgt.kind === 'cp') {
+                    const kIdx = idxDP(nMask, nxt + 1, nd, fU);
+                    if (baseCost + leg < dp[kIdx]) {
+                      dp[kIdx] = baseCost + leg;
+                      dpPrev[kIdx] = idxDP(mask, curN, curD, fU);
+                      dpDropChoice[kIdx] = 0;
+                    }
+                  } else {
+                    const useFront = (nd === tgt.frontDir);
+                    const nfU = fU + (useFront ? 1 : 0);
+                    const nrU = rU + (useFront ? 0 : 1);
+                    if (nfU <= maxF && nrU <= maxR) {
+                      const kIdx = idxDP(nMask, nxt + 1, nd, nfU);
+                      if (baseCost + leg < dp[kIdx]) {
+                        dp[kIdx] = baseCost + leg;
+                        dpPrev[kIdx] = idxDP(mask, curN, curD, fU);
+                        dpDropChoice[kIdx] = useFront ? 1 : 2;
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Pick best full-mask state including return-to-START cost!
+      const fullMask = totalMasks - 1;
+      let bestTotal = INF;
+      let bestEndIdx = -1;
+      let bestReturnDir = startDir;
+      for (let lastN = 1; lastN <= K; lastN++) {
+        for (const lastD of nodes[lastN].validDirs) {
+          const dk = dijks[lastN][lastD];
+          if (!dk) continue;
+          let minRet = INF, minRetD = 0;
+          for (let rd = 0; rd < 4; rd++) {
+            const rc = dk.dist[dk.sid(startC, startR, rd)];
+            if (rc < minRet) { minRet = rc; minRetD = rd; }
+          }
+          if (minRet >= 1e8) continue;
+          for (let fU = 0; fU <= Math.min(dzCount, maxF); fU++) {
+            if (dzCount - fU > maxR) continue;
+            const kIdx = idxDP(fullMask, lastN, lastD, fU);
+            if (dp[kIdx] + minRet < bestTotal) {
+              bestTotal = dp[kIdx] + minRet;
+              bestEndIdx = kIdx;
+              bestReturnDir = minRetD;
+            }
+          }
+        }
+      }
+
+      if (bestEndIdx < 0) {
+        addLog('❌ ไม่สามารถวางแผนให้ครบทุกจุดได้ (ลองตรวจสอบว่ามีถุงยังชีพ หน้า+หลัง พอหรือไม่ หรือจุดปล่อยถูกปิดทาง)', 'err');
+        return false;
+      }
+
+      // Reconstruct optimal target visit chain
+      const visitSeq = [];
+      let ptr = bestEndIdx;
+      while (ptr >= 0) {
+        const fU = ptr % maxFDim;
+        const tmp1 = Math.floor(ptr / maxFDim);
+        const d = tmp1 % 4;
+        const tmp2 = Math.floor(tmp1 / 4);
+        const nodeIdx = tmp2 % (K + 1);
+        const mask = Math.floor(tmp2 / (K + 1));
+        if (nodeIdx === 0) break;
+        visitSeq.push({ nodeIdx, dir: d, dropChoice: dpDropChoice[ptr] });
+        ptr = dpPrev[ptr];
+      }
+      visitSeq.reverse();
+
+      // 5. Compile optimal steps into clean visual POP-32 blocks!
+      const outBlocks = [makeBlock('beep', { times: 1 })];
+      let curC = startC, curR = startR, curD = startDir;
+      let cellsSinceAlign = 0;
+
+      function emitLegSteps(steps) {
+        let i = 0;
+        while (i < steps.length) {
+          const st = steps[i];
+          if (st.kind === 'turn') {
+            // Optional smart border alignment right before turning when facing a black border on flat floor!
+            if (useAutoAlign && cellsSinceAlign >= 2 &&
+                !fieldGetBridge(f, st.c, st.r) && !fieldIsSpeedBump(f, st.c, st.r) &&
+                f.walls[st.r][st.c][DIR_LETTERS[st.fromDir]]) {
+              outBlocks.push(makeBlock('align_border', { backoff: 65, speed: 28 }));
+              cellsSinceAlign = 0;
+            }
+            const diff = (st.toDir - st.fromDir + 4) & 3;
+            if (diff === 1) outBlocks.push(makeBlock('turn_right', { deg: 90, speed: 45 }));
+            else if (diff === 3) outBlocks.push(makeBlock('turn_left', { deg: 90, speed: 45 }));
+            else if (diff === 2) outBlocks.push(makeBlock('turn_right', { deg: 180, speed: 45 }));
+            i++;
+          } else {
+            // Merge consecutive straight moves of the same terrain type
+            const segDir = st.dir;
+            const segTerrain = st.terrain;
+            let run = 0;
+            while (i + run < steps.length &&
+                   steps[i + run].kind === 'move' &&
+                   steps[i + run].dir === segDir &&
+                   steps[i + run].terrain === segTerrain) {
+              run++;
+            }
+            if (segTerrain === 3) {
+              outBlocks.push(makeBlock('cross_bridge', { mm: run * CELL_MM, upSpeed: 72, downSpeed: 42 }));
+            } else if (segTerrain === 2) {
+              outBlocks.push(makeBlock('cross_bumps', { mm: run * CELL_MM, speed: 68 }));
+            } else {
+              outBlocks.push(makeBlock('fwd_cells', { cells: run, speed: 55, guard: true }));
+            }
+            cellsSinceAlign += run;
+            i += run;
+          }
+        }
+      }
+
+      for (const v of visitSeq) {
+        const tgt = nodes[v.nodeIdx];
+        const dk = (curC === startC && curR === startR && curD === startDir && outBlocks.length === 1)
+          ? startDijk
+          : solveFieldDijkstra(f, curC, curR, curD);
+        const legSteps = reconstructFieldSteps(f, dk, curC, curR, curD, tgt.c, tgt.r, v.dir);
+        if (legSteps) emitLegSteps(legSteps);
+        if (v.dropChoice === 1) outBlocks.push(makeBlock('drop_front'));
+        else if (v.dropChoice === 2) outBlocks.push(makeBlock('drop_rear'));
+        curC = tgt.c; curR = tgt.r; curD = v.dir;
+      }
+
+      // Final return home leg
+      if (useSmartHome) {
+        outBlocks.push(makeBlock('return_home', { speed: 60 }));
+      } else {
+        const retDijk = solveFieldDijkstra(f, curC, curR, curD);
+        const retSteps = reconstructFieldSteps(f, retDijk, curC, curR, curD, startC, startR, bestReturnDir);
+        if (retSteps) emitLegSteps(retSteps);
+      }
+
+      outBlocks.push(makeBlock('stop'));
+      outBlocks.push(makeBlock('beep', { times: 2 }));
+
+      // Apply generated blocks immediately!
+      state.blocks = outBlocks;
+      resetMatchFull();
+      renderWorkspace();
+      updateCodePreview();
+
+      const expectedPts = targets.length * 15 + (unreachable.length === 0 && f.checkpoints.length === 2 && f.dropZones.length === 4 ? 10 : 0);
+      addLog(`✨ เจนบล็อกและโค้ด C++ จากสนามที่วาดเสร็จแล้ว! (${outBlocks.length} บล็อก • ครบ ${targets.length} เป้าหมาย + กลับ START • คาดหวัง ${expectedPts} คะแนน)`, 'ok');
+
+      if (autoRun) {
+        startSimulation();
+      }
+      return true;
     }
 
     // =========================================================================
