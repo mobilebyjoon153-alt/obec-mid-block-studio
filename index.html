@@ -153,12 +153,12 @@
           <h2 class="font-bold text-sm flex items-center gap-1.5">
             <span>🧩</span> กล่องบล็อกคำสั่ง (คลิกเพื่อเพิ่ม)
           </h2>
-          <div class="flex items-center gap-1">
-            <button onclick="loadWinningPreset()" class="px-2 py-1 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/25">
+          <div class="flex items-center gap-1.5">
+            <button onclick="loadWinningPreset()" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 hover:bg-emerald-500/25 transition">
               โหลดชุด 100 คะแนน
             </button>
-            <button onclick="clearBlocks()" class="px-2 py-1 rounded-md text-xs font-semibold border border-[var(--border)] text-[var(--muted-foreground)] hover:text-rose-500">
-              ล้างหมด
+            <button onclick="clearBlocks()" class="px-2.5 py-1 rounded-md text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/35 hover:bg-rose-500/25 transition" title="ลบบล็อกคำสั่งและล้างโค้ดทั้งหมดในครั้งเดียว">
+              🗑️ ล้างโค้ดทั้งหมด
             </button>
           </div>
         </div>
@@ -177,8 +177,9 @@
             <h2 class="font-bold text-sm">📋 ลำดับบล็อกในฟังก์ชัน <code class="text-xs px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">runMission()</code></h2>
             <p class="text-xs text-[var(--muted-foreground)]">ลากสลับตำแหน่งได้ • กดปุ่มในบล็อก "ทำซ้ำ" เพื่อเพิ่มคำสั่งข้างใน</p>
           </div>
-          <div class="flex items-center gap-1">
+          <div class="flex flex-wrap items-center gap-1">
             <span id="blockCountBadge" class="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--background)] border border-[var(--border)]">0 บล็อก</span>
+            <button onclick="clearBlocks()" class="px-2 py-1 rounded-md text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/35 hover:bg-rose-500/25 transition" title="ล้างบล็อกทั้งหมดใน runMission()">🗑️ ล้างทั้งหมด</button>
             <button onclick="exportBlocksJson()" class="px-2 py-1 rounded-md text-xs border border-[var(--border)] hover:bg-[var(--accent)]" title="บันทึกไฟล์บล็อก JSON">💾</button>
             <label class="px-2 py-1 rounded-md text-xs border border-[var(--border)] hover:bg-[var(--accent)] cursor-pointer" title="เปิดไฟล์บล็อก JSON">
               📂<input type="file" accept=".json" onchange="importBlocksJson(event)" class="hidden" />
@@ -334,6 +335,9 @@
             </button>
             <button onclick="downloadMissionFile()" class="py-1.5 px-2.5 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)] transition">
               ⬇ โหลด .h
+            </button>
+            <button onclick="clearBlocks()" class="py-1.5 px-2.5 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-500 border border-rose-500/35 hover:bg-rose-500/25 transition" title="ล้างโค้ดและบล็อกทั้งหมด">
+              🗑️ ล้างโค้ด
             </button>
           </div>
 
@@ -2539,9 +2543,24 @@
     }
 
     function clearBlocks() {
+      if (state.blocks.length > 0) {
+        state.lastClearedBlocks = JSON.parse(JSON.stringify(state.blocks));
+      }
       state.blocks = [];
+      resetMatchFull();
       renderWorkspace();
       updateCodePreview();
+      addLog('🗑️ ล้างบล็อกและโค้ดทั้งหมดเรียบร้อย (กด "↩️ กู้คืนโค้ดก่อนล้าง" ได้หากเผลอกด)', 'info');
+    }
+
+    function undoClearBlocks() {
+      if (!state.lastClearedBlocks || !state.lastClearedBlocks.length) return;
+      state.blocks = JSON.parse(JSON.stringify(state.lastClearedBlocks));
+      state.lastClearedBlocks = null;
+      resetMatchFull();
+      renderWorkspace();
+      updateCodePreview();
+      addLog('↩️ กู้คืนชุดบล็อกก่อนล้างกลับมาแล้ว', 'ok');
     }
 
     function loadWinningPreset() {
@@ -2658,8 +2677,11 @@
     function renderWorkspace() {
       const el = document.getElementById('workspaceStack');
       if (state.blocks.length === 0) {
+        const undoBtn = (state.lastClearedBlocks && state.lastClearedBlocks.length)
+          ? `<div class="mt-3"><button onclick="undoClearBlocks()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/15 text-amber-500 border border-amber-500/35 hover:bg-amber-500/25 transition">↩️ กู้คืนโค้ดก่อนล้าง (${state.lastClearedBlocks.length} บล็อก)</button></div>`
+          : '';
         el.innerHTML = `<div class="rounded-xl border border-dashed border-[var(--border)] p-6 text-center text-xs text-[var(--muted-foreground)]">
-          คลิกบล็อกด้านบนเพื่อเริ่มต่อโปรแกรม หรือกด <b>"โหลดชุด 100 คะแนน"</b> เพื่อดูตัวอย่างที่ผ่านกติกาครบทุกจุดครับ
+          คลิกบล็อกด้านบนเพื่อเริ่มต่อโปรแกรมใหม่ได้เลย หรือกด <b>"โหลดชุด 100 คะแนน"</b> เพื่อดูตัวอย่าง${undoBtn}
         </div>`;
       } else {
         el.innerHTML = state.blocks.map((b, i) => renderBlockNode(b, String(i + 1))).join('');
