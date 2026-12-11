@@ -2517,18 +2517,23 @@
       { id: 'bridge',  label: '🌉 สะพาน 5ซม.' },
       { id: 'cp',      label: '🟡 Check Point' },
       { id: 'drop',    label: '🟩 จุดปล่อย' },
-      { id: 'start',   label: '🔴 START' }
+      { id: 'start',   label: '🔴 START' },
+      { id: 'erase',   label: '🗑️ ลบวัตถุบนสนาม', danger: true }
     ];
 
     function renderEditorToolbar() {
       const el = document.getElementById('editorToolBar');
-      el.innerHTML = EDITOR_TOOLS.map(t => `
-        <button onclick="setEditorTool('${t.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
-          state.editorTool === t.id
-            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent'
-            : 'border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]'
-        }">${t.label}</button>
-      `).join('');
+      el.innerHTML = EDITOR_TOOLS.map(t => {
+        const activeCls = t.danger
+          ? 'bg-rose-600 text-white border-transparent shadow-sm'
+          : 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent';
+        const idleCls = t.danger
+          ? 'border-rose-500/40 bg-rose-500/12 text-rose-500 hover:bg-rose-500/25'
+          : 'border-[var(--border)] bg-[var(--background)] hover:bg-[var(--accent)]';
+        return `<button onclick="setEditorTool('${t.id}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${
+          state.editorTool === t.id ? activeCls : idleCls
+        }">${t.label}</button>`;
+      }).join('');
     }
 
     function setEditorTool(id) {
@@ -2641,6 +2646,51 @@
           f.start.r = r;
         }
         placeRobotAtStart(true);
+      } else if (state.editorTool === 'erase') {
+        let removed = [];
+        const beforeH = f.blackHoles.length;
+        f.blackHoles = f.blackHoles.filter(h => !(h.c === c && h.r === r));
+        if (f.blackHoles.length < beforeH) removed.push('หลุมดำ');
+
+        const beforeB = f.speedBumps.length;
+        f.speedBumps = f.speedBumps.filter(s => !(s.c === c && s.r === r));
+        if (f.speedBumps.length < beforeB) removed.push('ลูกระนาด');
+
+        // Remove clicked bridge ramp AND its paired half if present
+        const hitBr = f.bridges.find(b => b.c === c && b.r === r);
+        if (hitBr) {
+          const pairC = hitBr.axis === 'EW' ? (hitBr.peakSide === 'E' ? c + 1 : c - 1) : c;
+          const pairR = hitBr.axis === 'NS' ? (hitBr.peakSide === 'S' ? r + 1 : r - 1) : r;
+          f.bridges = f.bridges.filter(b => !((b.c === c && b.r === r) || (b.c === pairC && b.r === pairR)));
+          removed.push('สะพาน 5 ซม.');
+        }
+
+        const beforeCP = f.checkpoints.length;
+        f.checkpoints = f.checkpoints.filter(p => !(p.c === c && p.r === r));
+        if (f.checkpoints.length < beforeCP) removed.push('Check Point');
+
+        const beforeDZ = f.dropZones.length;
+        f.dropZones = f.dropZones.filter(d => !(d.c === c && d.r === r));
+        if (f.dropZones.length < beforeDZ) removed.push('จุดปล่อย');
+
+        // If no tile object was hit, also erase the nearest internal black wall if clicked near an edge!
+        if (removed.length === 0) {
+          const dN = ly, dS = CELL_MM - ly, dW = lx, dE = CELL_MM - lx;
+          const m = Math.min(dN, dS, dW, dE);
+          let dir = 'N';
+          if (m === dS) dir = 'S';
+          else if (m === dW) dir = 'W';
+          else if (m === dE) dir = 'E';
+          const isOuter = (dir === 'N' && r === 0) || (dir === 'S' && r === ROWS - 1) || (dir === 'W' && c === 0) || (dir === 'E' && c === COLS - 1);
+          if (!isOuter && m <= 65 && f.walls[r][c][dir]) {
+            setWall(f.walls, c, r, dir, false);
+            removed.push('เส้นดำขอบช่อง');
+          }
+        }
+
+        if (removed.length > 0) {
+          addLog(`🗑️ ลบ ${removed.join(', ')} ในช่อง (${c},${r}) แล้ว`, 'info');
+        }
       }
       resetMatchFull();
     }
