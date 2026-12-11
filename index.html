@@ -272,6 +272,11 @@
         <!-- Arena Canvas -->
         <div class="relative w-full rounded-xl overflow-hidden border border-[var(--border)] bg-slate-900/20 flex items-center justify-center">
           <canvas id="arenaCanvas" width="840" height="460" class="w-full h-auto block cursor-crosshair"></canvas>
+          <div id="arenaExecHud" class="hidden absolute top-2 left-2 max-w-[92%] px-2.5 py-1.5 rounded-lg bg-slate-950/85 text-white border border-white/20 shadow-lg text-xs font-semibold pointer-events-none flex items-center gap-2">
+            <span id="arenaHudIcon" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+            <span id="arenaHudStep" class="px-1.5 py-0.5 rounded bg-white/15 font-mono text-xs shrink-0">1/1</span>
+            <span id="arenaHudText" class="truncate">กำลังทำงาน...</span>
+          </div>
           <div id="canvasHint" class="absolute bottom-2 left-2 px-2.5 py-1 rounded-md bg-black/65 text-white text-xs pointer-events-none">
             สนาม 240×120 ซม. (8×4 แผ่น 30×30 ซม.) • เลือกเครื่องมือด้านล่างเพื่อแก้สนาม
           </div>
@@ -3415,19 +3420,63 @@
       highlightRunningBlock();
     }
 
+    function formatBlockBadgeText(blk) {
+      const p = blk.params || {};
+      switch (blk.type) {
+        case 'fwd_cells':    return `⬆️ เดินหน้า ${intVal(p.cells,1)} ช่อง (${intVal(p.speed,55)}%)`;
+        case 'fwd_mm':       return `⬆️ เดินหน้า ${intVal(p.mm,150)} มม. (${intVal(p.speed,55)}%)`;
+        case 'bwd_cells':    return `⬇️ ถอยหลัง ${intVal(p.cells,1)} ช่อง (${intVal(p.speed,45)}%)`;
+        case 'bwd_mm':       return `⬇️ ถอยหลัง ${intVal(p.mm,100)} มม. (${intVal(p.speed,45)}%)`;
+        case 'turn_left':    return `↺ เลี้ยวซ้าย ${intVal(p.deg,90)}°`;
+        case 'turn_right':   return `↻ เลี้ยวขวา ${intVal(p.deg,90)}°`;
+        case 'return_home':  return `🏠 กลับบ้าน START อัตโนมัติ (ทางเร็วสุด ${intVal(p.speed,60)}%)`;
+        case 'align_border': return `📐 แตะขอบดำปรับตรง + ถอย ${intVal(p.backoff,65)} มม.`;
+        case 'fwd_to_border':return `🛑 เดินชนขอบดำ + ถอย ${intVal(p.backoff,65)} มม.`;
+        case 'cross_bumps':  return `🪵 ข้ามลูกระนาด ${intVal(p.mm,300)} มม.`;
+        case 'cross_bridge': return `🌉 ข้ามสะพาน 5 ซม. (${intVal(p.mm,600)} มม.)`;
+        case 'drop_front':   return `📦 ปล่อยถุงยังชีพ ด้านหน้า (SV1)`;
+        case 'drop_rear':    return `📦 ปล่อยถุงยังชีพ ด้านหลัง (SV2)`;
+        case 'wait_ms':      return `⏱️ รอ ${intVal(p.ms,300)} มล.วิ`;
+        case 'beep':         return `🔊 บี๊บ ${intVal(p.times,1)} ครั้ง`;
+        case 'stop':         return `⏹️ หยุดมอเตอร์ (midStop)`;
+        default:             return (BLOCK_DEFS[blk.type] && BLOCK_DEFS[blk.type].label) || blk.type;
+      }
+    }
+
     function highlightRunningBlock() {
       document.querySelectorAll('.running-block').forEach(el => el.classList.remove('running-block'));
       const lbl = document.getElementById('execStepLabel');
+      const hud = document.getElementById('arenaExecHud');
+      const hudIcon = document.getElementById('arenaHudIcon');
+      const hudStep = document.getElementById('arenaHudStep');
+      const hudText = document.getElementById('arenaHudText');
+
       if (state.match.running && state.exec.idx >= 0 && state.exec.idx < state.exec.queue.length) {
         const cur = state.exec.queue[state.exec.idx];
         const dom = document.getElementById('ui_' + cur.id);
         if (dom) {
           dom.classList.add('running-block');
-          dom.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+          // Scroll ONLY inside #workspaceStack — NEVER scroll the main browser viewport!
+          const box = document.getElementById('workspaceStack');
+          if (box && typeof box.scrollTop === 'number') {
+            const relTop = dom.offsetTop - box.offsetTop;
+            const targetTop = relTop - box.clientHeight / 2 + dom.clientHeight / 2;
+            box.scrollTop = Math.max(0, targetTop);
+          }
         }
         lbl.textContent = `กำลังรัน ${state.exec.idx + 1}/${state.exec.queue.length}`;
+
+        if (hud) {
+          const def = BLOCK_DEFS[cur.type];
+          const dotColors = { motion: 'bg-blue-400', ir: 'bg-emerald-400', obs: 'bg-amber-400', disp: 'bg-rose-400', ctrl: 'bg-violet-400' };
+          hud.classList.remove('hidden');
+          if (hudIcon) hudIcon.className = `w-2.5 h-2.5 rounded-full shrink-0 ${dotColors[def ? def.cat : 'motion'] || 'bg-emerald-400'}`;
+          if (hudStep) hudStep.textContent = `${state.exec.idx + 1}/${state.exec.queue.length}`;
+          if (hudText) hudText.textContent = formatBlockBadgeText(cur);
+        }
       } else {
         lbl.textContent = state.match.completed ? `จบแล้ว (${calcScore()} คะแนน)` : 'พร้อมรัน';
+        if (hud) hud.classList.add('hidden');
       }
     }
 
