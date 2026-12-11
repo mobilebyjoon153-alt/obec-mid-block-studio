@@ -633,6 +633,17 @@
         ],
         toCpp: (p) => `midTurnRight(${intVal(p.deg,90)}, ${intVal(p.speed,45)});`
       },
+      return_home: {
+        cat: 'motion',
+        label: '🏠 กลับบ้าน START (ทางเร็วสุด)',
+        defaults: { speed: 60 },
+        renderText: (p) => [
+          { t: '🏠 กลับบ้าน START อัตโนมัติ (ทางเร็วที่สุดที่เคยเดิน) • เร็ว' },
+          { k: 'speed', type: 'number', min: 30, max: 95, step: 5, w: 50 },
+          { t: '%' }
+        ],
+        toCpp: (p) => `midReturnHome(${intVal(p.speed,60)});`
+      },
       align_border: {
         cat: 'ir',
         label: 'แตะขอบดำปรับตรง+ถอย',
@@ -910,21 +921,7 @@
           makeBlock('turn_left', { deg: 90, speed: 45 }),
           makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // Drop 4 at (1,3)
           makeBlock('drop_front'),
-          makeBlock('bwd_cells', { cells: 1, speed: 45 }),
-          makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 4, speed: 55, guard: true }), // Return along row 2
-          makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }),
-          makeBlock('turn_right', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }),
-          makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }),
-          makeBlock('align_border', { backoff: 65, speed: 28 }),
-          makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 6, speed: 55, guard: true }),
-          makeBlock('align_border', { backoff: 65, speed: 28 }),
-          makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }), // Home at START (0,3)!
+          makeBlock('return_home', { speed: 60 }), // 🏠 Auto fastest path back to START (0,3)!
           makeBlock('stop'),
           makeBlock('beep', { times: 2 })
         ];
@@ -1013,17 +1010,7 @@
           makeBlock('turn_left', { deg: 90, speed: 45 }),               // face S
           makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (1,3)
           makeBlock('drop_front'),                                      // Drop 4 at (1,3) S-half
-          makeBlock('bwd_cells', { cells: 1, speed: 45 }),              // (1,2)
-          makeBlock('turn_left', { deg: 90, speed: 45 }),               // face E
-          makeBlock('fwd_cells', { cells: 2, speed: 55, guard: true }), // (3,2)
-          makeBlock('turn_left', { deg: 90, speed: 45 }),               // face N
-          makeBlock('fwd_cells', { cells: 2, speed: 55, guard: true }), // (3,0)
-          makeBlock('align_border', { backoff: 65, speed: 28 }),
-          makeBlock('turn_left', { deg: 90, speed: 45 }),               // face W
-          makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }), // (0,0)
-          makeBlock('align_border', { backoff: 65, speed: 28 }),
-          makeBlock('turn_left', { deg: 90, speed: 45 }),               // face S
-          makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }), // START (0,3)!
+          makeBlock('return_home', { speed: 60 }),                      // 🏠 Auto fastest shortcut to START!
           makeBlock('stop'),
           makeBlock('beep', { times: 2 })
         ];
@@ -1076,25 +1063,7 @@
         makeBlock('turn_left', { deg: 90, speed: 45 }),               // face S
         makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (1,3)
         makeBlock('drop_front'),                                      // Drop 4 at (1,3)
-        makeBlock('bwd_cells', { cells: 1, speed: 45 }),              // (1,2)
-        makeBlock('turn_left', { deg: 90, speed: 45 }),               // face E
-        makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (2,2)
-        makeBlock('turn_right', { deg: 90, speed: 45 }),              // face S
-        makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (2,3)
-        makeBlock('align_border', { backoff: 65, speed: 28 }),
-        makeBlock('turn_left', { deg: 90, speed: 45 }),               // face E
-        makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (3,3)
-        makeBlock('cross_bridge', { mm: 900, upSpeed: 72, downSpeed: 42 }), // Return over Bridge (4,3)+(5,3) -> (6,3)!
-        makeBlock('align_border', { backoff: 65, speed: 28 }),
-        makeBlock('turn_left', { deg: 90, speed: 45 }),               // face N
-        makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (6,2)
-        makeBlock('cross_bumps', { mm: 600, speed: 68 }),             // Return over Speed Bumps (6,1) -> (6,0)!
-        makeBlock('align_border', { backoff: 65, speed: 28 }),
-        makeBlock('turn_left', { deg: 90, speed: 45 }),               // face W
-        makeBlock('fwd_cells', { cells: 6, speed: 55, guard: true }), // (0,0)
-        makeBlock('align_border', { backoff: 65, speed: 28 }),
-        makeBlock('turn_left', { deg: 90, speed: 45 }),               // face S
-        makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }), // START (0,3)!
+        makeBlock('return_home', { speed: 60 }),                      // 🏠 Auto fastest return over Bridge + Bumps!
         makeBlock('stop'),
         makeBlock('beep', { times: 2 })
       ];
@@ -1167,8 +1136,178 @@
         queue: [],
         idx: -1,
         action: null
+      },
+
+      // Explored Safe-Path Breadcrumb Graph & Fastest Return-Home Solver
+      nav: {
+        edges: new Map(),         // "c1,r1->c2,r2" => 1(normal) | 2(bumps) | 3(bridge)
+        exploredCells: new Set(), // "c,r"
+        lastCell: { c: 0, r: 3 },
+        plannedHomePath: []       // [{ c, r }, ...] glowing golden preview
       }
     };
+
+    const NAV_DIRS = [
+      { dc: 0, dr: -1, deg: -90 }, // 0: North
+      { dc: 1, dr:  0, deg:   0 }, // 1: East
+      { dc: 0, dr:  1, deg:  90 }, // 2: South
+      { dc: -1, dr: 0, deg: 180 }  // 3: West
+    ];
+
+    function headingToNavDir(deg) {
+      let a = ((deg % 360) + 360) % 360; // 270=N, 0=E, 90=S, 180=W
+      if (a >= 225 && a < 315) return 0; // N
+      if (a >= 315 || a < 45)  return 1; // E
+      if (a >= 45  && a < 135) return 2; // S
+      return 3;                          // W
+    }
+
+    function navResetGraph() {
+      const s = state.field.start;
+      state.nav.edges = new Map();
+      state.nav.exploredCells = new Set([`${s.c},${s.r}`]);
+      state.nav.lastCell = { c: s.c, r: s.r };
+      state.nav.plannedHomePath = [];
+    }
+
+    function recordNavProgress(terrainTag) {
+      const rob = state.robot;
+      const c = Math.min(COLS - 1, Math.max(0, Math.floor(rob.x / CELL_MM)));
+      const r = Math.min(ROWS - 1, Math.max(0, Math.floor(rob.y / CELL_MM)));
+      const prev = state.nav.lastCell;
+      if (c === prev.c && r === prev.r) return;
+      if (Math.abs(c - prev.c) + Math.abs(r - prev.r) === 1) {
+        const k1 = `${prev.c},${prev.r}->${c},${r}`;
+        const k2 = `${c},${r}->${prev.c},${prev.r}`;
+        const cur1 = state.nav.edges.get(k1) || 0;
+        const cur2 = state.nav.edges.get(k2) || 0;
+        const tag = Math.max(terrainTag || 1, cur1, cur2);
+        state.nav.edges.set(k1, tag);
+        state.nav.edges.set(k2, tag);
+        state.nav.exploredCells.add(`${c},${r}`);
+      }
+      state.nav.lastCell = { c, r };
+    }
+
+    function computeFastestHomePlan(returnSpeed) {
+      const rob = state.robot;
+      const startC = state.field.start.c;
+      const startR = state.field.start.r;
+      const curC = Math.min(COLS - 1, Math.max(0, Math.floor(rob.x / CELL_MM)));
+      const curR = Math.min(ROWS - 1, Math.max(0, Math.floor(rob.y / CELL_MM)));
+      const curDir = headingToNavDir(rob.headingDeg);
+
+      if (curC === startC && curR === startR) {
+        return { cells: [{ c: curC, r: curR }], actions: [], steps: 0, turns: 0 };
+      }
+
+      // Turn-Cost-Aware Dijkstra strictly on explored safe passages!
+      const totalStates = COLS * ROWS * 4;
+      const INF = 1e9;
+      const dist = new Float64Array(totalStates).fill(INF);
+      const parent = new Int32Array(totalStates).fill(-1);
+      const vis = new Uint8Array(totalStates);
+      const sid = (c, r, d) => ((r * COLS + c) << 2) | (d & 3);
+
+      const initS = sid(curC, curR, curDir);
+      dist[initS] = 0;
+      let goalS = -1;
+
+      for (let iter = 0; iter < totalStates; iter++) {
+        let u = -1, bestD = INF;
+        for (let s = 0; s < totalStates; s++) {
+          if (!vis[s] && dist[s] < bestD) { bestD = dist[s]; u = s; }
+        }
+        if (u < 0) break;
+        vis[u] = 1;
+
+        const cellIdx = u >> 2;
+        const c = cellIdx % COLS;
+        const r = Math.floor(cellIdx / COLS);
+        const d = u & 3;
+        if (c === startC && r === startR) { goalS = u; break; }
+
+        // Rotate in-place (90 deg = +7, 180 deg = +12)
+        const turnOps = [[1, 7], [3, 7], [2, 12]];
+        for (const [delta, cost] of turnOps) {
+          const nd = (d + delta) & 3;
+          const v = sid(c, r, nd);
+          if (bestD + cost < dist[v]) { dist[v] = bestD + cost; parent[v] = u; }
+        }
+
+        // Move forward strictly along explored safe passages
+        const nc = c + NAV_DIRS[d].dc;
+        const nr = r + NAV_DIRS[d].dr;
+        if (nc >= 0 && nc < COLS && nr >= 0 && nr < ROWS) {
+          const eType = state.nav.edges.get(`${c},${r}->${nc},${nr}`) || 0;
+          if (eType > 0) {
+            const moveCost = eType === 3 ? 18 : (eType === 2 ? 14 : 10);
+            const v = sid(nc, nr, d);
+            if (bestD + moveCost < dist[v]) { dist[v] = bestD + moveCost; parent[v] = u; }
+          }
+        }
+      }
+
+      if (goalS < 0) return null;
+
+      // Reconstruct cell-to-cell steps
+      const stepList = [];
+      let cur = goalS;
+      while (cur !== initS && cur >= 0) {
+        const prev = parent[cur];
+        if (prev < 0) break;
+        const cCell = cur >> 2, pCell = prev >> 2;
+        if (cCell !== pCell) {
+          const pc = pCell % COLS, pr = Math.floor(pCell / COLS);
+          const cc = cCell % COLS, cr = Math.floor(cCell / COLS);
+          const stepDir = cur & 3;
+          const edgeType = state.nav.edges.get(`${pc},${pr}->${cc},${cr}`) || 1;
+          stepList.push({ fromC: pc, fromR: pr, toC: cc, toR: cr, dir: stepDir, edgeType });
+        }
+        cur = prev;
+      }
+      stepList.reverse();
+
+      const pathCells = [{ c: curC, r: curR }, ...stepList.map(s => ({ c: s.toC, r: s.toR }))];
+
+      // Merge consecutive straight steps of same terrain type into crisp actions
+      const actions = [];
+      let execDir = curDir;
+      let turns = 0;
+      let i = 0;
+      while (i < stepList.length) {
+        const segDir = stepList[i].dir;
+        const segType = stepList[i].edgeType;
+        let run = 0;
+        while (i + run < stepList.length && stepList[i + run].dir === segDir && stepList[i + run].edgeType === segType) {
+          run++;
+        }
+        const diff = (segDir - execDir + 4) & 3;
+        if (diff === 1) {
+          actions.push({ kind: 'turn', targetDeg: 90, doneDeg: 0, dir: 1, speed: 48 });
+          turns++;
+        } else if (diff === 3) {
+          actions.push({ kind: 'turn', targetDeg: 90, doneDeg: 0, dir: -1, speed: 48 });
+          turns++;
+        } else if (diff === 2) {
+          actions.push({ kind: 'turn', targetDeg: 180, doneDeg: 0, dir: 1, speed: 48 });
+          turns++;
+        }
+        execDir = segDir;
+
+        const targetMm = run * CELL_MM;
+        if (segType === 3) {
+          actions.push({ kind: 'drive', targetMm, doneMm: 0, dir: 1, speed: 72, downSpeed: 42, guardBlack: false, bumpBoost: true, bridgeMode: true, fromHome: true });
+        } else if (segType === 2) {
+          actions.push({ kind: 'drive', targetMm, doneMm: 0, dir: 1, speed: 68, guardBlack: false, bumpBoost: true, bridgeMode: false, fromHome: true });
+        } else {
+          actions.push({ kind: 'drive', targetMm, doneMm: 0, dir: 1, speed: returnSpeed, guardBlack: true, bumpBoost: false, bridgeMode: false, fromHome: true });
+        }
+        i += run;
+      }
+
+      return { cells: pathCells, actions, steps: stepList.length, turns };
+    }
 
     // =========================================================================
     // 5. GEOMETRY & OBEC RULEBOOK SENSING ENGINE
@@ -1463,6 +1602,8 @@
           return { kind: 'turn', targetDeg: intVal(p.deg, 90), doneDeg: 0, dir: -1, speed: intVal(p.speed, 45) };
         case 'turn_right':
           return { kind: 'turn', targetDeg: intVal(p.deg, 90), doneDeg: 0, dir: 1, speed: intVal(p.speed, 45) };
+        case 'return_home':
+          return { kind: 'return_home', speed: intVal(p.speed, 60), initialized: false, subQueue: [], subIdx: 0, subAct: null };
         case 'align_border':
           return { kind: 'align_border', phase: 'approach', backoffMm: Math.max(35, intVal(p.backoff, 65)), doneBackMm: 0, speed: intVal(p.speed, 28), touchElapsed: 0, searchMm: 0 };
         case 'fwd_to_border':
@@ -1561,60 +1702,120 @@
       const act = state.exec.action;
       let done = false;
 
-      if (act.kind === 'drive') {
-        // Compute linear speed mm/s (~6.2 mm/s per % PWM)
-        let spdPct = act.speed;
-        if (act.bridgeMode && act.doneMm > act.targetMm * 0.55) {
-          spdPct = act.downSpeed || 40;
+      // Helper to run one elementary drive/turn step (reused by return_home sub-actions!)
+      function runElementaryDrive(dAct) {
+        let spdPct = dAct.speed;
+        if (dAct.bridgeMode && dAct.doneMm > dAct.targetMm * 0.55) {
+          spdPct = dAct.downSpeed || 40;
         }
         let velMmS = spdPct * 6.4;
 
-        // Realistic Speed-Bump physics for ม.ต้น / ม.ปลาย
-        if (isOnSpeedBumpTile(rob.x, rob.y, state.field) && !act.bumpBoost && spdPct < 58) {
+        if (isOnSpeedBumpTile(rob.x, rob.y, state.field) && !dAct.bumpBoost && spdPct < 58) {
           velMmS *= 0.55;
           if (state.realisticDrift) {
             rob.headingDeg = normDeg(rob.headingDeg + (Math.random() - 0.5) * 14 * dt);
           }
         }
-        // Realistic slight 2WD encoder drift when toggled on
         if (state.realisticDrift) {
-          rob.headingDeg = normDeg(rob.headingDeg + 1.8 * dt * act.dir);
+          rob.headingDeg = normDeg(rob.headingDeg + 1.8 * dt * dAct.dir);
         }
 
-        const stepMm = Math.min(act.targetMm - act.doneMm, velMmS * dt);
+        const stepMm = Math.min(dAct.targetMm - dAct.doneMm, velMmS * dt);
         const rad = deg2rad(rob.headingDeg);
-        rob.x += Math.cos(rad) * stepMm * act.dir;
-        rob.y += Math.sin(rad) * stepMm * act.dir;
-        act.doneMm += stepMm;
-        const dTicks = stepMm * TICKS_PER_MM * act.dir;
+        rob.x += Math.cos(rad) * stepMm * dAct.dir;
+        rob.y += Math.sin(rad) * stepMm * dAct.dir;
+        dAct.doneMm += stepMm;
+        const dTicks = stepMm * TICKS_PER_MM * dAct.dir;
         rob.encL += dTicks;
         rob.encR += dTicks;
         pushTrailPoint();
 
-        updateRobotSensorsAndRules(dt);
-        if (!m.running) return;
-
-        // Automatic IR Black-Guard (prevents crossing borders or >50% Black Hole!)
-        if (act.dir > 0 && act.guardBlack && rob.irBlack.some(Boolean)) {
-          addLog('🛡️ IR Black-Guard ตรวจเจอขอบดำ/หลุมดำ! เบรกและถอย 45 มม. ทันที', 'warn');
-          state.exec.action = { kind: 'drive', targetMm: 45, doneMm: 0, dir: -1, speed: 42, guardBlack: false, bumpBoost: false, bridgeMode: false };
-          return;
+        // Record explored safe-passage breadcrumbs when not replaying return_home!
+        if (!dAct.fromHome) {
+          const tTag = dAct.bridgeMode ? 3 : (dAct.bumpBoost ? 2 : 1);
+          recordNavProgress(tTag);
         }
 
-        if (act.doneMm >= act.targetMm - 0.1) done = true;
-      } else if (act.kind === 'turn') {
-        const angVel = act.speed * 4.4; // deg/s
-        const driftScale = state.realisticDrift ? 1.022 : 1.0;
-        const stepDeg = Math.min(act.targetDeg - act.doneDeg, angVel * dt);
-        rob.headingDeg = normDeg(rob.headingDeg + stepDeg * act.dir * driftScale);
-        act.doneDeg += stepDeg;
-        const arcMm = (Math.PI * (WHEEL_HALF_TRACK * 2)) * (stepDeg / 360);
-        rob.encL += arcMm * TICKS_PER_MM * act.dir;
-        rob.encR -= arcMm * TICKS_PER_MM * act.dir;
-
         updateRobotSensorsAndRules(dt);
-        if (!m.running) return;
-        if (act.doneDeg >= act.targetDeg - 0.05) done = true;
+        if (!m.running) return 'aborted';
+
+        if (dAct.dir > 0 && dAct.guardBlack && rob.irBlack.some(Boolean)) {
+          addLog('🛡️ IR Black-Guard ตรวจเจอขอบดำ/หลุมดำ! เบรกและถอย 45 มม. ทันที', 'warn');
+          return 'guard_retreat';
+        }
+        return dAct.doneMm >= dAct.targetMm - 0.1 ? 'done' : 'running';
+      }
+
+      function runElementaryTurn(tAct) {
+        const angVel = tAct.speed * 4.4;
+        const driftScale = state.realisticDrift ? 1.022 : 1.0;
+        const stepDeg = Math.min(tAct.targetDeg - tAct.doneDeg, angVel * dt);
+        rob.headingDeg = normDeg(rob.headingDeg + stepDeg * tAct.dir * driftScale);
+        tAct.doneDeg += stepDeg;
+        const arcMm = (Math.PI * (WHEEL_HALF_TRACK * 2)) * (stepDeg / 360);
+        rob.encL += arcMm * TICKS_PER_MM * tAct.dir;
+        rob.encR -= arcMm * TICKS_PER_MM * tAct.dir;
+        updateRobotSensorsAndRules(dt);
+        if (!m.running) return 'aborted';
+        return tAct.doneDeg >= tAct.targetDeg - 0.05 ? 'done' : 'running';
+      }
+
+      if (act.kind === 'drive') {
+        const res = runElementaryDrive(act);
+        if (res === 'aborted') return;
+        if (res === 'guard_retreat') {
+          state.exec.action = { kind: 'drive', targetMm: 45, doneMm: 0, dir: -1, speed: 42, guardBlack: false, bumpBoost: false, bridgeMode: false, fromHome: true };
+          return;
+        }
+        if (res === 'done') done = true;
+      } else if (act.kind === 'turn') {
+        const res = runElementaryTurn(act);
+        if (res === 'aborted') return;
+        if (res === 'done') done = true;
+      } else if (act.kind === 'return_home') {
+        if (!act.initialized) {
+          act.initialized = true;
+          const plan = computeFastestHomePlan(act.speed);
+          if (!plan) {
+            addLog('⚠️ ยังไม่มีเส้นทางเชื่อมกลับไปจุด START ที่หุ่นเคยเดินผ่าน', 'warn');
+            done = true;
+          } else {
+            state.nav.plannedHomePath = plan.cells;
+            act.subQueue = plan.actions;
+            act.subIdx = 0;
+            act.subAct = null;
+            if (plan.steps === 0) {
+              addLog('🏠 หุ่นอยู่ที่จุด START อยู่แล้ว!', 'ok');
+              done = true;
+            } else {
+              addLog(`🏠 คำนวณทางกลับบ้านเร็วที่สุด: ${plan.steps} ช่อง (เลี้ยว ${plan.turns} ครั้ง) — ตัดทางตันและทางอ้อมออกอัตโนมัติ!`, 'ok');
+            }
+          }
+        }
+        if (!done) {
+          if (!act.subAct) {
+            if (act.subIdx >= act.subQueue.length) {
+              done = true;
+            } else {
+              act.subAct = act.subQueue[act.subIdx];
+            }
+          }
+          if (!done && act.subAct) {
+            let res = 'done';
+            if (act.subAct.kind === 'turn') res = runElementaryTurn(act.subAct);
+            else if (act.subAct.kind === 'drive') res = runElementaryDrive(act.subAct);
+            if (res === 'aborted') return;
+            if (res === 'guard_retreat') {
+              act.subAct = { kind: 'drive', targetMm: 45, doneMm: 0, dir: -1, speed: 42, guardBlack: false, bumpBoost: false, bridgeMode: false, fromHome: true };
+              return;
+            }
+            if (res === 'done') {
+              act.subAct = null;
+              act.subIdx++;
+              if (act.subIdx >= act.subQueue.length) done = true;
+            }
+          }
+        }
       } else if (act.kind === 'align_border') {
         if (act.phase === 'approach') {
           const stepMm = (act.speed * 5.2) * dt;
@@ -1990,6 +2191,24 @@
         }
       }
 
+      // Glowing Fastest Return-Home Route Preview (2D)
+      if (state.nav.plannedHomePath.length > 1) {
+        ctx.beginPath();
+        state.nav.plannedHomePath.forEach((cell, i) => {
+          const p = worldTo2D(cell.c * CELL_MM + 150, cell.r * CELL_MM + 150);
+          if (i === 0) ctx.moveTo(p.sx, p.sy);
+          else ctx.lineTo(p.sx, p.sy);
+        });
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.92)';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.stroke();
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
       // Robot path trail
       if (state.robot.trail.length > 1) {
         ctx.beginPath();
@@ -2174,6 +2393,21 @@
             drawPoly3D([[x0, y0 + 10, zW], [x1, y0 + 10, zE], [x1, y1 - 10, zE], [x0, y1 - 10, zW]], '#cbd5e1', '#334155', 1.2);
           }
         }
+      }
+
+      // Glowing Fastest Return-Home Route Preview (3D)
+      if (state.nav.plannedHomePath.length > 1) {
+        ctx.beginPath();
+        state.nav.plannedHomePath.forEach((cell, i) => {
+          const cx = cell.c * CELL_MM + 150, cy = cell.r * CELL_MM + 150;
+          const cz = getElevationAt(cx, cy, f) + 6;
+          const pr = project3D(cx, cy, cz);
+          if (i === 0) ctx.moveTo(pr.sx, pr.sy);
+          else ctx.lineTo(pr.sx, pr.sy);
+        });
+        ctx.strokeStyle = 'rgba(250, 204, 21, 0.92)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
       }
 
       // 3D Trail
@@ -2992,6 +3226,7 @@
       state.robot.headingDeg = s.headingDeg;
       state.robot.encL = 0;
       state.robot.encR = 0;
+      navResetGraph();
       if (clearTrail) state.robot.trail = [{ x: state.robot.x, y: state.robot.y, z: 0 }];
       updateRobotSensorsAndRules(0);
     }
