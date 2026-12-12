@@ -2673,45 +2673,57 @@
         }
       } else if (state.editorTool === 'bump') {
         const idx = f.speedBumps.findIndex(s => s.c === c && s.r === r);
-        if (idx >= 0) f.speedBumps.splice(idx, 1);
-        else {
+        if (idx >= 0) {
+          // Rotate speed bumps between NS (horizontal sticks) and EW (vertical sticks)
+          f.speedBumps[idx].axis = f.speedBumps[idx].axis === 'NS' ? 'EW' : 'NS';
+          addLog(`🪵 หมุนลูกระนาด (${c},${r}) -> ${f.speedBumps[idx].axis === 'NS' ? 'ขวางทางขึ้น-ลง (NS)' : 'ขวางทางซ้าย-ขวา (EW)'} (ใช้ปุ่ม 🗑️ เพื่อลบ)`, 'info');
+        } else {
           f.blackHoles = f.blackHoles.filter(h => !(h.c === c && h.r === r));
           f.speedBumps.push({ c, r, axis: 'NS' });
+          addLog(`🪵 วางลูกระนาด (${c},${r}) — คลิกซ้ำเพื่อหมุนแนว`, 'info');
         }
       } else if (state.editorTool === 'bridge_up' || state.editorTool === 'bridge_deck' || state.editorTool === 'bridge_down') {
         const part = state.editorTool === 'bridge_up' ? 'up' : (state.editorTool === 'bridge_deck' ? 'deck' : 'down');
-        const dirsOrder = ['E', 'S', 'W', 'N'];
+        const dirsOrder = ['N', 'E', 'S', 'W'];
+        const dirTh = { N: 'ขึ้นบน ↑', E: 'ขวา →', S: 'ลงล่าง ↓', W: 'ซ้าย ←' };
         const existingIdx = f.bridges.findIndex(b => b.c === c && b.r === r);
         f.blackHoles = f.blackHoles.filter(h => !(h.c === c && h.r === r));
         if (existingIdx >= 0 && f.bridges[existingIdx].part === part) {
-          if (part === 'deck') {
-            f.bridges.splice(existingIdx, 1);
-          } else {
+          if (part !== 'deck') {
+            // Cycle through ALL 4 directions continuously (N -> E -> S -> W -> N)!
             const curD = dirsOrder.indexOf(f.bridges[existingIdx].dir);
-            if (curD === 3) f.bridges.splice(existingIdx, 1);
-            else f.bridges[existingIdx].dir = dirsOrder[curD + 1];
+            const nextDir = dirsOrder[(curD + 1) % 4];
+            f.bridges[existingIdx].dir = nextDir;
+            addLog(`${part === 'up' ? '📈 หมุนสะพานขึ้น' : '📉 หมุนสะพานลง'} (${c},${r}) -> ทิศ${dirTh[nextDir]}`, 'info');
           }
         } else {
           if (existingIdx >= 0) f.bridges.splice(existingIdx, 1);
-          f.bridges.push({ c, r, part, dir: 'W' });
+          f.bridges.push({ c, r, part, dir: 'N' });
+          if (part === 'deck') addLog(`🟦 วางพื้นสะพาน 5 ซม. (${c},${r})`, 'info');
+          else addLog(`${part === 'up' ? '📈 วางสะพานขึ้น' : '📉 วางสะพานลง'} (${c},${r}) ทิศ${dirTh.N} — คลิกซ้ำเพื่อหมุนครบ 4 ทิศ`, 'info');
         }
       } else if (state.editorTool === 'cp') {
         const idx = f.checkpoints.findIndex(p => p.c === c && p.r === r);
-        if (idx >= 0) f.checkpoints.splice(idx, 1);
-        else {
+        if (idx >= 0) {
+          addLog(`🟡 ช่อง (${c},${r}) มี Check Point อยู่แล้ว (ใช้ปุ่ม 🗑️ เพื่อลบ)`, 'info');
+        } else {
           if (f.checkpoints.length >= 2) f.checkpoints.shift();
           f.checkpoints.push({ id: 'cp_' + Date.now(), c, r });
         }
       } else if (state.editorTool === 'drop') {
         const idx = f.dropZones.findIndex(d => d.c === c && d.r === r);
-        const sides = ['W', 'N', 'E', 'S'];
+        const sides = ['N', 'E', 'S', 'W'];
+        const sideTh = { N: 'บน (เหนือ ↑)', E: 'ขวา (ตะวันออก →)', S: 'ล่าง (ใต้ ↓)', W: 'ซ้าย (ตะวันตก ←)' };
         if (idx >= 0) {
+          // Cycle through ALL 4 sides continuously (N -> E -> S -> W -> N)!
           const cur = sides.indexOf(f.dropZones[idx].greenSide);
-          if (cur === 3) f.dropZones.splice(idx, 1);
-          else f.dropZones[idx].greenSide = sides[cur + 1];
+          const nextSide = sides[(cur + 1) % 4];
+          f.dropZones[idx].greenSide = nextSide;
+          addLog(`🟩 หมุนจุดปล่อย (${c},${r}) -> สีเขียวด้าน${sideTh[nextSide]}`, 'info');
         } else {
           if (f.dropZones.length >= 4) f.dropZones.shift();
-          f.dropZones.push({ id: 'dz_' + Date.now(), c, r, greenSide: 'S' });
+          f.dropZones.push({ id: 'dz_' + Date.now(), c, r, greenSide: 'N' });
+          addLog(`🟩 วางจุดปล่อย (${c},${r}) สีเขียวด้าน${sideTh.N} — คลิกซ้ำเพื่อหมุนครบ 4 ด้าน`, 'info');
         }
       } else if (state.editorTool === 'start') {
         if (f.start.c === c && f.start.r === r) {
