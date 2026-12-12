@@ -24,7 +24,7 @@
       position: relative;
       border-radius: 10px;
       border: 1px solid rgba(255,255,255,0.18);
-      transition: transform 0.12s ease, box-shadow 0.15s ease, outline 0.12s ease;
+      transition: transform 0.14s ease, box-shadow 0.16s ease, outline 0.14s ease, filter 0.18s ease, opacity 0.18s ease;
       user-select: none;
     }
     .code-block::before {
@@ -37,10 +37,25 @@
       border-radius: 0 0 5px 5px;
       background: color-mix(in srgb, var(--background) 85%, transparent);
     }
+    .code-block.block-pending {
+      filter: brightness(0.42) saturate(0.45);
+      opacity: 0.62;
+    }
+    .code-block.block-done {
+      filter: brightness(0.76) saturate(0.78);
+      opacity: 0.86;
+    }
+    .code-block.block-parent-active {
+      filter: none;
+      opacity: 1;
+    }
     .code-block.running-block {
+      filter: brightness(1.16) saturate(1.38) contrast(1.06);
+      opacity: 1;
       outline: 3px solid #facc15;
-      box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.28), 0 8px 20px rgba(0,0,0,0.35);
-      transform: translateX(3px);
+      box-shadow: 0 0 0 4px rgba(250, 204, 21, 0.35), 0 10px 24px rgba(0,0,0,0.45);
+      transform: translateX(4px) scale(1.012);
+      z-index: 2;
     }
     .code-block.dragging { opacity: 0.45; }
     .drop-target-above { box-shadow: 0 -3px 0 0 #38bdf8; }
@@ -3560,7 +3575,8 @@
     }
 
     function highlightRunningBlock() {
-      document.querySelectorAll('.running-block').forEach(el => el.classList.remove('running-block'));
+      const allBlocksDom = document.querySelectorAll('#workspaceStack .code-block');
+      allBlocksDom.forEach(el => el.classList.remove('running-block', 'block-pending', 'block-done', 'block-parent-active'));
       const lbl = document.getElementById('execStepLabel');
       const hud = document.getElementById('arenaExecHud');
       const hudIcon = document.getElementById('arenaHudIcon');
@@ -3569,9 +3585,34 @@
 
       if (state.match.running && state.exec.idx >= 0 && state.exec.idx < state.exec.queue.length) {
         const cur = state.exec.queue[state.exec.idx];
+        const doneIds = new Set();
+        for (let i = 0; i < state.exec.idx; i++) {
+          doneIds.add(state.exec.queue[i].id);
+        }
+
+        // Dim blocks not yet reached, soften completed blocks, and make active block vivid & bold!
+        allBlocksDom.forEach(el => {
+          const id = el.id ? el.id.replace(/^ui_/, '') : '';
+          if (id === cur.id) {
+            el.classList.add('running-block');
+          } else if (doneIds.has(id)) {
+            el.classList.add('block-done');
+          } else {
+            el.classList.add('block-pending');
+          }
+        });
+
         const dom = document.getElementById('ui_' + cur.id);
         if (dom) {
+          dom.classList.remove('block-pending', 'block-done');
           dom.classList.add('running-block');
+          // Keep enclosing repeat-loop container un-dimmed so active child stays vivid
+          let parentBlk = dom.parentElement && dom.parentElement.closest ? dom.parentElement.closest('.code-block') : null;
+          while (parentBlk) {
+            parentBlk.classList.remove('block-pending', 'block-done');
+            parentBlk.classList.add('block-parent-active');
+            parentBlk = parentBlk.parentElement && parentBlk.parentElement.closest ? parentBlk.parentElement.closest('.code-block') : null;
+          }
           // Scroll ONLY inside #workspaceStack — NEVER scroll the main browser viewport!
           const box = document.getElementById('workspaceStack');
           if (box && typeof box.scrollTop === 'number') {
