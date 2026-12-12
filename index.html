@@ -3479,6 +3479,17 @@
         curC = tgt.c; curR = tgt.r; curD = v.dir;
 
         if (v.dropChoice === 1 || v.dropChoice === 2) {
+          // Pre-drop centering invariant: cancel any intra-cell offset along curD BEFORE dropping
+          // so the cube always drops cleanly from tile center and leaves full 36 mm pocket clearance!
+          const preDropOff = NAV_DIRS[curD].dc * offX + NAV_DIRS[curD].dr * offY;
+          if (preDropOff > 0) {
+            outBlocks.push(makeBlock('bwd_mm', { mm: Math.round(preDropOff), speed: 38 }));
+            if (NAV_DIRS[curD].dc !== 0) offX = 0; else offY = 0;
+          } else if (preDropOff < 0) {
+            outBlocks.push(makeBlock('fwd_mm', { mm: Math.round(-preDropOff), speed: 38, guard: false }));
+            if (NAV_DIRS[curD].dc !== 0) offX = 0; else offY = 0;
+          }
+
           // Look ahead at the NEXT leg to ensure ZERO collision with the newly dropped cube!
           const nextV = (vi + 1 < visitSeq.length) ? visitSeq[vi + 1] : null;
           const nextGoalC = nextV ? nodes[nextV.nodeIdx].c : startC;
