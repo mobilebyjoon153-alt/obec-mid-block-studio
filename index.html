@@ -589,8 +589,9 @@
     const WHEEL_RADIUS_FOOT = 18;   // mm contact patch half-length
     const IR_OFFSET_X = 65;         // Front IR bar sits 65 mm ahead of axle
     const IR_OFFSETS_Y = [-48, -16, 16, 48]; // FL(A0), ML(A1), MR(A2), FR(A3)
-    const DROP_FRONT_X = 84;        // Front magazine chute drop point
-    const DROP_REAR_X = -84;        // Rear magazine chute drop point
+    const DROP_FRONT_X = 94;        // Front magazine chute drop point (2 mm clear of 82+10)
+    const DROP_REAR_X = -94;        // Rear magazine chute drop point
+    const CUBE_HALF = 10;           // 20x20x20 mm official cube (PDF p.31: 1.5-2 cm)
     const TICKS_PER_MM = 240 / (Math.PI * 44);
     const MAX_MATCH_TIME_S = 180;   // 3 minutes per OBEC rulebook
     const MAX_BLACK_TOUCH_S = 5.0;  // 5 seconds continuous black touch => Retry
@@ -944,184 +945,178 @@
 
     function buildWinningBlocks(grade) {
       if (grade === 'primary') {
-        // Verified 100/100 pts on Primary official map (uses Front SV1 + Rear SV2 + Border Square!)
+        // 100/100 Cube-Safe Primary Mission:
+        // Passes (5,0) empty outbound -> scores CP1, CP2, Drops (7,3), (2,3), (1,3) with clean reverse exits ->
+        // drops (5,0) LAST via Pass-Through Rear Drop on the return trip West -> ZERO cubes bumped!
         return [
           makeBlock('beep', { times: 1 }),
-          makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }),
+          makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }), // (0,0)
           makeBlock('align_border', { backoff: 65, speed: 28 }),
           makeBlock('turn_right', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 5, speed: 55, guard: true }),
-          makeBlock('drop_rear'), // Drop 1 at (5,0) W-half (behind robot!)
-          makeBlock('fwd_cells', { cells: 2, speed: 55, guard: true }),
+          makeBlock('fwd_cells', { cells: 7, speed: 55, guard: true }), // CP1 (3,0) -> pass (5,0) empty -> (7,0)
           makeBlock('align_border', { backoff: 65, speed: 28 }),
           makeBlock('turn_right', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 2, speed: 55, guard: true }),
+          makeBlock('fwd_cells', { cells: 2, speed: 55, guard: true }), // (7,2)
           makeBlock('turn_right', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // CP 2 at (6,2)
-          makeBlock('bwd_cells', { cells: 1, speed: 45 }),
+          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // CP2 (6,2)
+          makeBlock('bwd_cells', { cells: 1, speed: 45 }),              // (7,2)
           makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // Drop 2 at (7,3)
+          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // Drop 1 at (7,3) S-half
           makeBlock('drop_front'),
-          makeBlock('bwd_cells', { cells: 2, speed: 45 }),
+          makeBlock('bwd_cells', { cells: 2, speed: 45 }),              // Pull straight away from cube -> (7,1)
           makeBlock('turn_right', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 2, speed: 55, guard: true }),
+          makeBlock('fwd_cells', { cells: 2, speed: 55, guard: true }), // (5,1)
           makeBlock('align_border', { backoff: 65, speed: 28 }),
           makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 2, speed: 55, guard: true }),
+          makeBlock('fwd_cells', { cells: 2, speed: 55, guard: true }), // (5,3)
           makeBlock('align_border', { backoff: 65, speed: 28 }),
           makeBlock('turn_right', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }), // Drop 3 at (2,3)
+          makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }), // Drop 2 at (2,3) W-half
           makeBlock('drop_front'),
+          makeBlock('bwd_cells', { cells: 1, speed: 45 }),              // Back cleanly to (3,3) — ZERO cube clip!
           makeBlock('turn_right', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }),
+          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (3,2)
           makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }),
+          makeBlock('fwd_cells', { cells: 2, speed: 55, guard: true }), // (1,2)
           makeBlock('align_border', { backoff: 65, speed: 28 }),
           makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // Drop 4 at (1,3)
+          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // Drop 3 at (1,3) S-half
           makeBlock('drop_front'),
-          makeBlock('return_home', { speed: 60 }), // 🏠 Auto fastest path back to START (0,3)!
+          makeBlock('bwd_cells', { cells: 1, speed: 45 }),              // Pull straight away -> (1,2)
+          makeBlock('turn_left', { deg: 90, speed: 45 }),
+          makeBlock('fwd_cells', { cells: 4, speed: 55, guard: true }), // (5,2)
+          makeBlock('turn_left', { deg: 90, speed: 45 }),
+          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (5,1)
+          makeBlock('turn_right', { deg: 90, speed: 45 }),
+          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (6,1)
+          makeBlock('turn_left', { deg: 90, speed: 45 }),
+          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (6,0)
+          makeBlock('align_border', { backoff: 65, speed: 28 }),
+          makeBlock('turn_left', { deg: 90, speed: 45 }),               // Face West toward (5,0)
+          makeBlock('fwd_mm', { mm: 495, speed: 55, guard: false }),    // Pass-Through Rear Drop into (5,0) W-half!
+          makeBlock('drop_rear'),                                       // Drop 4 lands cleanly BEHIND robot!
+          makeBlock('fwd_mm', { mm: 105, speed: 55, guard: true }),     // Arrive dead-center (4,0)
+          makeBlock('fwd_cells', { cells: 4, speed: 55, guard: true }), // (0,0)
+          makeBlock('align_border', { backoff: 65, speed: 28 }),
+          makeBlock('turn_left', { deg: 90, speed: 45 }),
+          makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }), // Home at START (0,3)!
           makeBlock('stop'),
           makeBlock('beep', { times: 2 })
         ];
       }
-
-      if (grade === 'junior') {
-        // Verified 100/100 pts on Junior High map — crosses 7-chopstick Speed Bumps at (6,1)!
-        return [
-          makeBlock('beep', { times: 1 }),
-          makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }),
-          makeBlock('align_border', { backoff: 65, speed: 28 }),
-          makeBlock('turn_right', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 5, speed: 55, guard: true }), // CP 1 (3,0) + Drop 1 (5,0)
-          makeBlock('drop_rear'),
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (6,0)
-          makeBlock('turn_right', { deg: 90, speed: 45 }),
-          makeBlock('cross_bumps', { mm: 600, speed: 68 }), // Crosses Speed Bumps (6,1) -> CP 2 (6,2)!
-          makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (7,2)
-          makeBlock('align_border', { backoff: 65, speed: 28 }),
-          makeBlock('turn_right', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // Drop 2 (7,3)
-          makeBlock('drop_front'),
-          makeBlock('bwd_cells', { cells: 3, speed: 45 }), // Back to (7,0)
-          makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('align_border', { backoff: 65, speed: 28 }),
-          makeBlock('turn_left', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 2, speed: 55, guard: true }), // (5,0)? Wait: facing W -> (7,0) W2=(5,0)!
-          // Let's keep clean direct route avoiding Black Hole (4,2):
-          // Actually from (7,3) go back 1 -> (7,2) -> W1 -> (6,2) -> N2 over bumps -> (6,0) -> W3 -> (3,0) -> S2 -> (3,2)...
-          // Wait: let's route smoothly from (7,3) -> (7,2) -> (7,1) -> (7,0) -> (5,0)? No, let's route:
-          // (7,3) -> bwd 1 to (7,2) -> W1 to (6,2) -> N2 across bumps -> (6,0) -> W3 to (3,0) -> S3 to (3,3) -> W1 to (2,3)[Drop 3] -> N1 (2,2) -> W1 (1,2) -> S1 (1,3)[Drop 4] -> N1 (1,2) -> E2 (3,2) -> N2 (3,0) -> W3 (0,0) -> S3 (0,3)[START]!
-          makeBlock('stop')
-        ];
-      }
-
-      // Clean verified routes for junior & senior built cleanly below!
       return [];
     }
 
-    // Override with crystal-clear, verified 100/100 routes for Junior & Senior!
+    // Override with crystal-clear, verified 100/100 Cube-Safe routes for Junior & Senior!
     function buildVerifiedWinningBlocks(grade) {
       if (grade === 'primary') return buildWinningBlocks('primary');
 
       if (grade === 'junior') {
-        // Junior High (ม.ต้น): Black Hole (4,2), Speed Bumps (6,1)
-        // Route: (0,3)->(0,0)->(5,0)[CP1+Drop1 rear]->(6,0)->[SpeedBumps (6,1)]->(6,2)[CP2]->(7,2)->(7,3)[Drop2 front]
-        //        ->bwd (7,2)->(6,2)->[SpeedBumps (6,1)]->(6,0)->(3,0)->(3,3)->(2,3)[Drop3 front]->(2,2)->(1,2)->(1,3)[Drop4 front]
-        //        ->bwd (1,2)->(3,2)->(3,0)->(0,0)->(0,3)[START] = 100/100!
+        // Junior High (ม.ต้น): Cube-Safe 100/100!
+        // Passes (5,0) empty outbound -> Speed Bumps (6,1) -> CP2 (6,2) -> Drop 1 (7,3) -> back over Bumps to (6,0) ->
+        // Pass-Through Rear Drop at (5,0) going West -> Col 3 South -> Drop 3 (2,3) + clean reverse -> Drop 4 (1,3) + clean reverse -> midReturnHome!
         return [
           makeBlock('beep', { times: 1 }),
           makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }),
           makeBlock('align_border', { backoff: 65, speed: 28 }),
           makeBlock('turn_right', { deg: 90, speed: 45 }),
-          makeBlock('fwd_cells', { cells: 5, speed: 55, guard: true }), // CP1 (3,0) -> (5,0)
-          makeBlock('drop_rear'),                                       // Drop 1 at (5,0) W-half
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (6,0)
+          makeBlock('fwd_cells', { cells: 6, speed: 55, guard: true }), // CP1 (3,0) -> pass (5,0) empty -> (6,0)
           makeBlock('turn_right', { deg: 90, speed: 45 }),
-          makeBlock('cross_bumps', { mm: 600, speed: 68 }),             // Crosses 7 chopsticks (6,1) -> CP2 (6,2)
+          makeBlock('cross_bumps', { mm: 600, speed: 68 }),             // Speed Bumps (6,1) -> CP2 (6,2)
           makeBlock('turn_left', { deg: 90, speed: 45 }),
           makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (7,2)
           makeBlock('align_border', { backoff: 65, speed: 28 }),
           makeBlock('turn_right', { deg: 90, speed: 45 }),
           makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (7,3)
-          makeBlock('drop_front'),                                      // Drop 2 at (7,3) S-half
-          makeBlock('bwd_cells', { cells: 1, speed: 45 }),              // (7,2)
+          makeBlock('drop_front'),                                      // Drop 1 at (7,3) S-half
+          makeBlock('bwd_cells', { cells: 1, speed: 45 }),              // Pull away -> (7,2)
           makeBlock('turn_right', { deg: 90, speed: 45 }),              // face W
           makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (6,2)
           makeBlock('turn_right', { deg: 90, speed: 45 }),              // face N
-          makeBlock('cross_bumps', { mm: 600, speed: 68 }),             // Back over chopsticks (6,1) -> (6,0)
+          makeBlock('cross_bumps', { mm: 600, speed: 68 }),             // Back over Bumps -> (6,0)
           makeBlock('align_border', { backoff: 65, speed: 28 }),
-          makeBlock('turn_left', { deg: 90, speed: 45 }),               // face W
-          makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }), // (3,0)
+          makeBlock('turn_left', { deg: 90, speed: 45 }),               // face W toward (5,0)
+          makeBlock('fwd_mm', { mm: 495, speed: 55, guard: false }),    // Pass-Through Rear Drop into (5,0) W-half!
+          makeBlock('drop_rear'),                                       // Drop 2 lands cleanly BEHIND robot!
+          makeBlock('fwd_mm', { mm: 105, speed: 55, guard: true }),     // Arrive dead-center (4,0)
+          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (3,0)
           makeBlock('turn_left', { deg: 90, speed: 45 }),               // face S
           makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }), // (3,3) (clear of Black Hole (4,2)!)
           makeBlock('align_border', { backoff: 65, speed: 28 }),
           makeBlock('turn_right', { deg: 90, speed: 45 }),              // face W
           makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (2,3)
           makeBlock('drop_front'),                                      // Drop 3 at (2,3) W-half
+          makeBlock('bwd_cells', { cells: 1, speed: 45 }),              // Pull cleanly back to (3,3) — ZERO clip!
           makeBlock('turn_right', { deg: 90, speed: 45 }),              // face N
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (2,2)
+          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (3,2)
           makeBlock('turn_left', { deg: 90, speed: 45 }),               // face W
-          makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (1,2)
+          makeBlock('fwd_cells', { cells: 2, speed: 55, guard: true }), // (1,2)
           makeBlock('align_border', { backoff: 65, speed: 28 }),
           makeBlock('turn_left', { deg: 90, speed: 45 }),               // face S
           makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (1,3)
           makeBlock('drop_front'),                                      // Drop 4 at (1,3) S-half
-          makeBlock('return_home', { speed: 60 }),                      // 🏠 Auto fastest shortcut to START!
+          makeBlock('bwd_cells', { cells: 1, speed: 45 }),              // Pull cleanly back to (1,2) — ZERO clip!
+          makeBlock('return_home', { speed: 60 }),                      // 🏠 Shortcut straight up Col 3 -> START!
           makeBlock('stop'),
           makeBlock('beep', { times: 2 })
         ];
       }
 
-      // Senior High (ม.ปลาย): Black Hole (3,1), Speed Bumps (6,1), 5 cm Bridge (5,3)->(4,3)
-      // Route: (0,3)->(0,0)->(5,0)[CP1+Drop1 rear]->(6,0)->[SpeedBumps (6,1)]->(6,2)[CP2]->(7,2)->(7,3)[Drop2 front]
-      //        ->bwd (7,2)->(6,2)->[SpeedBumps]->(6,0)->(7,0) wait: better! From (7,3) -> bwd 1 (7,2) -> (6,2) -> bwd to (7,2) -> N2 (7,0)?
-      //        Actually from (6,2)[CP2] -> (7,2) -> (7,3)[Drop2] -> bwd 1 (7,2) -> (6,2) -> N2 over bumps (6,0) -> (7,0) -> S2? No!
-      //        Look at (6,3): (6,3) is open to (5,3) on W, open to (6,2)? No (6,2) has S wall!
-      //        Wait: how does the robot reach the Bridge at (5,3)->(4,3) on Senior High?
-      //        From (6,2)[CP2] -> (7,2) -> (7,3)[Drop 2], OR from (6,0)->(5,0)? No (5,0) has S wall!
-      //        So from (6,0) -> E1 (7,0) -> S1 (7,1) -> no, (6,1) has E wall! Look: (5,1) is open to (5,2) -> (5,3)[Bridge ramp up!]!
-      //        How to reach (5,1)? From (6,0) -> S2 over bumps (6,1) -> (6,2) [CP2] -> (7,2) -> (7,3)[Drop 2] -> bwd 1 (7,2) -> N2 (7,0) -> W1 (6,0) -> wait (5,0) has S wall, (4,0) is open to (4,1)? No (4,1) is walled, (5,1) is open to (5,2)->(5,3) AND (5,2) is open to (4,2)->(3,2)->(2,2)->(1,2)!
-      //        Wait: (6,3) is open to (5,3) (bridge) AND open to (7,3)? No (7,3) has W wall! Let's keep (6,2)-(6,3) open OR (5,1)-(6,1)? Look at PDF p.33 Top:
-      //        On Senior High (p.33 Top), (5,3)-(4,3) is the Bridge, and (6,3) connects to (6,2) on the East side (or (6,2) is open S to (6,3)!) -> YES! Let's keep (6,3) open N to (6,2) on Senior High (and CP2 at (6,2) has W wall only)!
-      //        Then from (6,2)[CP2] -> (7,2) -> (7,3)[Drop 2] -> bwd 1 (7,2) -> W1 (6,2) -> S1 (6,3) -> W1 -> [CROSS 5cm BRIDGE (5,3)-(4,3) -> (3,3) -> (2,3) Drop 3!] -> (2,2)->(1,2)->(1,3)[Drop 4] -> (1,2)->(5,2)->(5,1)? Wait (5,2)->(6,2)? No (6,2) has W wall! So return back over the Bridge (3,3)->(4,3)->(5,3)->(6,3)->(6,2)->[SpeedBumps (6,1)]->(6,0)->(0,0)->(0,3)[START]!!
-      //        WAIT A SECOND — crossing BOTH Speed Bumps AND the 5 cm Bridge cleanly in one epic 100/100 Senior High run?! YES!!
+      // Senior High (ม.ปลาย): Cube-Safe 100/100 over 7-Chopstick Speed Bumps AND 3-Part 5 cm Bridge!
+      // Drops (7,3) -> crosses 3-Part Bridge -> visits (1,3) FIRST -> returns via (2,3) dropping REAR before re-crossing Bridge ->
+      // returns over Bumps -> Pass-Through Rear Drop at (5,0) going West -> straight home to START! ZERO cubes touched!
       return [
         makeBlock('beep', { times: 1 }),
-        makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }),
+        makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }), // (0,0)
         makeBlock('align_border', { backoff: 65, speed: 28 }),
         makeBlock('turn_right', { deg: 90, speed: 45 }),
-        makeBlock('fwd_cells', { cells: 5, speed: 55, guard: true }), // CP1 (3,0) -> (5,0)
-        makeBlock('drop_rear'),                                       // Drop 1 at (5,0)
-        makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (6,0)
+        makeBlock('fwd_cells', { cells: 6, speed: 55, guard: true }), // CP1 (3,0) -> pass (5,0) empty -> (6,0)
         makeBlock('turn_right', { deg: 90, speed: 45 }),
-        makeBlock('cross_bumps', { mm: 600, speed: 68 }),             // Crosses Speed Bumps (6,1) -> CP2 (6,2)!
+        makeBlock('cross_bumps', { mm: 600, speed: 68 }),             // Speed Bumps (6,1) -> CP2 (6,2)
         makeBlock('turn_left', { deg: 90, speed: 45 }),
         makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (7,2)
         makeBlock('align_border', { backoff: 65, speed: 28 }),
         makeBlock('turn_right', { deg: 90, speed: 45 }),
         makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (7,3)
-        makeBlock('drop_front'),                                      // Drop 2 at (7,3)
-        makeBlock('bwd_cells', { cells: 1, speed: 45 }),              // (7,2)
+        makeBlock('drop_front'),                                      // Drop 1 at (7,3) S-half
+        makeBlock('bwd_cells', { cells: 1, speed: 45 }),              // Pull away -> (7,2)
         makeBlock('turn_right', { deg: 90, speed: 45 }),              // face W
         makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (6,2)
         makeBlock('turn_left', { deg: 90, speed: 45 }),               // face S
         makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (6,3)
         makeBlock('align_border', { backoff: 65, speed: 28 }),
         makeBlock('turn_right', { deg: 90, speed: 45 }),              // face W facing 3-Part Bridge!
-        makeBlock('cross_bridge', { mm: 1200, upSpeed: 72, downSpeed: 42 }), // ขึ้น(5,3) -> พื้น(4,3) -> ลง(3,3) -> (2,3) Drop 3!
-        makeBlock('drop_front'),                                      // Drop 3 at (2,3)
-        makeBlock('turn_right', { deg: 90, speed: 45 }),              // face N
+        makeBlock('cross_bridge', { mm: 1200, upSpeed: 72, downSpeed: 42 }), // ขึ้น(5,3) -> พื้น(4,3) -> ลง(3,3) -> (2,3)
+        makeBlock('turn_right', { deg: 90, speed: 45 }),              // face N (pass (2,3) empty for now!)
         makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (2,2)
         makeBlock('turn_left', { deg: 90, speed: 45 }),               // face W
         makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (1,2)
         makeBlock('align_border', { backoff: 65, speed: 28 }),
         makeBlock('turn_left', { deg: 90, speed: 45 }),               // face S
         makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (1,3)
-        makeBlock('drop_front'),                                      // Drop 4 at (1,3)
-        makeBlock('return_home', { speed: 60 }),                      // 🏠 Auto fastest return over Bridge + Bumps!
+        makeBlock('drop_front'),                                      // Drop 2 at (1,3) S-half
+        makeBlock('bwd_cells', { cells: 1, speed: 45 }),              // Pull away -> (1,2)
+        makeBlock('turn_left', { deg: 90, speed: 45 }),               // face E
+        makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (2,2)
+        makeBlock('turn_right', { deg: 90, speed: 45 }),              // face S
+        makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (2,3)
+        makeBlock('align_border', { backoff: 65, speed: 28 }),
+        makeBlock('turn_left', { deg: 90, speed: 45 }),               // face E facing Bridge (rear faces W green half!)
+        makeBlock('drop_rear'),                                       // Drop 3 lands BEHIND robot in (2,3) W-half!
+        makeBlock('cross_bridge', { mm: 1200, upSpeed: 72, downSpeed: 42 }), // Drive AWAY over Bridge -> (6,3)!
+        makeBlock('align_border', { backoff: 65, speed: 28 }),
+        makeBlock('turn_left', { deg: 90, speed: 45 }),               // face N
+        makeBlock('fwd_cells', { cells: 1, speed: 55, guard: true }), // (6,2)
+        makeBlock('cross_bumps', { mm: 600, speed: 68 }),             // Return over Bumps -> (6,0)
+        makeBlock('align_border', { backoff: 65, speed: 28 }),
+        makeBlock('turn_left', { deg: 90, speed: 45 }),               // face W toward (5,0)
+        makeBlock('fwd_mm', { mm: 495, speed: 55, guard: false }),    // Pass-Through Rear Drop into (5,0) W-half!
+        makeBlock('drop_rear'),                                       // Drop 4 lands BEHIND robot!
+        makeBlock('fwd_mm', { mm: 105, speed: 55, guard: true }),     // Arrive dead-center (4,0)
+        makeBlock('fwd_cells', { cells: 4, speed: 55, guard: true }), // (0,0)
+        makeBlock('align_border', { backoff: 65, speed: 28 }),
+        makeBlock('turn_left', { deg: 90, speed: 45 }),               // face S
+        makeBlock('fwd_cells', { cells: 3, speed: 55, guard: true }), // Home at START (0,3)!
         makeBlock('stop'),
         makeBlock('beep', { times: 2 })
       ];
@@ -1165,12 +1160,14 @@
         retryCount: 0,
         scoredCPs: new Set(),
         scoredDrops: new Set(),
+        lockedRetryDrops: new Set(),
         returnedStart: false,
-        droppedCubes: [], // { x, y, valid, zoneId }
+        droppedCubes: [], // { x, y, valid, pushed, offArena, zoneId }
         cubesFront: 5,
         cubesRear: 5,
         blackTouchS: 0,
         lastRuleViolation: null,
+        lastCubeKnockMsg: null,
         completed: false
       },
 
@@ -1293,13 +1290,26 @@
           if (bestD + cost < dist[v]) { dist[v] = bestD + cost; parent[v] = u; }
         }
 
-        // Move forward strictly along explored safe passages
+        // Move forward strictly along explored safe passages (penalize driving through already-dropped cubes!)
         const nc = c + NAV_DIRS[d].dc;
         const nr = r + NAV_DIRS[d].dr;
         if (nc >= 0 && nc < COLS && nr >= 0 && nr < ROWS) {
           const eType = state.nav.edges.get(`${c},${r}->${nc},${nr}`) || 0;
           if (eType > 0) {
-            const moveCost = eType === 3 ? 18 : (eType === 2 ? 14 : 10);
+            let moveCost = eType === 3 ? 18 : (eType === 2 ? 14 : 10);
+            // Check if any dropped cube lies along the segment from (c,r) center to (nc,nr) center
+            const x1 = c * CELL_MM + 150, y1 = r * CELL_MM + 150;
+            const x2 = nc * CELL_MM + 150, y2 = nr * CELL_MM + 150;
+            for (const cube of state.match.droppedCubes) {
+              if (cube.offArena) continue;
+              const minX = Math.min(x1, x2) - 40, maxX = Math.max(x1, x2) + 40;
+              const minY = Math.min(y1, y2) - 40, maxY = Math.max(y1, y2) + 40;
+              if (cube.x >= minX && cube.x <= maxX && cube.y >= minY && cube.y <= maxY) {
+                // Distance from cube to segment centerline
+                const perp = (NAV_DIRS[d].dc !== 0) ? Math.abs(cube.y - y1) : Math.abs(cube.x - x1);
+                if (perp < 82) { moveCost += 400; break; }
+              }
+            }
             const v = sid(nc, nr, d);
             if (bestD + moveCost < dist[v]) { dist[v] = bestD + moveCost; parent[v] = u; }
           }
@@ -1454,14 +1464,116 @@
       };
     }
 
-    function pointInDropZoneGreen(x, y, dz) {
+    function cubeOverlapsDropZone(cube, dz) {
+      if (cube.offArena) return false;
       const x0 = dz.c * CELL_MM, y0 = dz.r * CELL_MM;
-      if (x < x0 || x > x0 + CELL_MM || y < y0 || y > y0 + CELL_MM) return false;
-      const lx = x - x0, ly = y - y0;
-      if (dz.greenSide === 'W') return lx <= 150;
-      if (dz.greenSide === 'E') return lx >= 150;
-      if (dz.greenSide === 'N') return ly <= 150;
-      return ly >= 150; // 'S'
+      const gx0 = dz.greenSide === 'E' ? x0 + 150 : x0;
+      const gx1 = dz.greenSide === 'W' ? x0 + 150 : x0 + CELL_MM;
+      const gy0 = dz.greenSide === 'S' ? y0 + 150 : y0;
+      const gy1 = dz.greenSide === 'N' ? y0 + 150 : y0 + CELL_MM;
+      // OBEC Rule p.35: ANY part of the 20x20 mm cube overlapping the green zone counts!
+      return (cube.x + CUBE_HALF >= gx0) && (cube.x - CUBE_HALF <= gx1) &&
+             (cube.y + CUBE_HALF >= gy0) && (cube.y - CUBE_HALF <= gy1);
+    }
+
+    function recomputeLiveDropScores(silent = false) {
+      const m = state.match;
+      const prevScored = new Set(m.scoredDrops);
+      const nextScored = new Set(m.lockedRetryDrops || []);
+
+      for (const cube of m.droppedCubes) {
+        let matched = null;
+        if (!cube.offArena) {
+          for (const dz of state.field.dropZones) {
+            if (cubeOverlapsDropZone(cube, dz)) {
+              matched = dz;
+              break;
+            }
+          }
+        }
+        cube.valid = !!matched;
+        cube.zoneId = matched ? matched.id : null;
+        if (matched) nextScored.add(matched.id);
+      }
+
+      if (!silent) {
+        for (const oldId of prevScored) {
+          if (!nextScored.has(oldId)) {
+            const dz = state.field.dropZones.find(d => d.id === oldId);
+            const loc = dz ? `(${dz.c},${dz.r})` : oldId;
+            m.lastCubeKnockMsg = `หุ่นชนถุงยังชีพหลุดออกจากจุดปล่อย ${loc}! ไม่นับคะแนนจุดนี้ (-15 คะแนน)`;
+            m.returnedStart = false;
+            addLog(`💥 ${m.lastCubeKnockMsg}`, 'err');
+          }
+        }
+      }
+      m.scoredDrops = nextScored;
+    }
+
+    function resolveCubeCollisions() {
+      const m = state.match;
+      const rob = state.robot;
+      if (!m.droppedCubes.length) return;
+
+      const rad = deg2rad(rob.headingDeg);
+      const ca = Math.cos(rad), sa = Math.sin(rad);
+      const ex = ROBOT_LEN / 2 + CUBE_HALF; // 82 + 10 = 92 mm
+      const ey = ROBOT_WID / 2 + CUBE_HALF; // 75 + 10 = 85 mm
+      let movedAny = false;
+
+      for (const cube of m.droppedCubes) {
+        if (cube.offArena) continue;
+        // Transform cube center into robot's local frame
+        const dx = cube.x - rob.x;
+        const dy = cube.y - rob.y;
+        const rx =  dx * ca + dy * sa;
+        const ry = -dx * sa + dy * ca;
+
+        if (Math.abs(rx) < ex && Math.abs(ry) < ey) {
+          const penX = ex - Math.abs(rx);
+          const penY = ey - Math.abs(ry);
+          let nrx = rx, nry = ry;
+          if (penX < penY) {
+            nrx = (rx >= 0 ? 1 : -1) * (ex + 2.0);
+          } else {
+            nry = (ry >= 0 ? 1 : -1) * (ey + 2.0);
+          }
+          // Transform pushed cube back into world coordinates
+          cube.x = rob.x + nrx * ca - nry * sa;
+          cube.y = rob.y + nrx * sa + nry * ca;
+          cube.pushed = true;
+          movedAny = true;
+
+          // OBEC mat has NO raised outer walls (PDF p.29) — pushed past mat edge falls off!
+          if (cube.x < -5 || cube.x > ARENA_W + 5 || cube.y < -5 || cube.y > ARENA_H + 5) {
+            cube.offArena = true;
+          }
+        }
+      }
+
+      // Simple cube-to-cube separation so pushed cubes don't overlap identically
+      for (let i = 0; i < m.droppedCubes.length; i++) {
+        const a = m.droppedCubes[i];
+        if (a.offArena) continue;
+        for (let j = i + 1; j < m.droppedCubes.length; j++) {
+          const b = m.droppedCubes[j];
+          if (b.offArena) continue;
+          const ddx = b.x - a.x, ddy = b.y - a.y;
+          const dist = Math.hypot(ddx, ddy);
+          const minD = CUBE_HALF * 2;
+          if (dist > 0.01 && dist < minD) {
+            const push = (minD - dist) * 0.5;
+            const nx = ddx / dist, ny = ddy / dist;
+            a.x -= nx * push; a.y -= ny * push;
+            b.x += nx * push; b.y += ny * push;
+            movedAny = true;
+          }
+        }
+      }
+
+      if (movedAny) {
+        recomputeLiveDropScores(false);
+      }
     }
 
     function updateRobotSensorsAndRules(dt) {
@@ -1474,6 +1586,11 @@
       if (match.running && !match.paused && Math.abs(rob.z - prevZ) > 22) {
         enforceForcedRetry('ผิดกติกา: หุ่นยนต์ตกจากสะพานหรือชนด้านข้างสะพานสูง 5 ซม. — บังคับ Retry!');
         return;
+      }
+
+      if (match.running && !match.paused) {
+        // Resolve physical robot-vs-dropped-cube collisions & live drop-zone scoring!
+        resolveCubeCollisions();
       }
 
       // 1. Sample 4 Front Analog IR Sensors (A0-A3)
@@ -1591,8 +1708,9 @@
       // Per OBEC Rulebook p.34 (Rules 5, 6, 9):
       // - Robot returns to START
       // - Timer KEEPS RUNNING!
-      // - Already scored CPs & Drop Zones are PRESERVED!
+      // - Already validly scored CPs & Drop Zones are PRESERVED!
       // - Cubes already dropped are NOT refilled!
+      m.lockedRetryDrops = new Set(m.scoredDrops);
       placeRobotAtStart(false);
       state.exec.queue = [];
       state.exec.idx = -1;
@@ -1728,19 +1846,22 @@
       }
 
       const dropPt = robotLocalToWorld(rob, side === 'front' ? DROP_FRONT_X : DROP_REAR_X, 0);
+      const newCube = { x: dropPt.x, y: dropPt.y, valid: false, pushed: false, offArena: false, zoneId: null };
       let hitZone = null;
       for (const dz of state.field.dropZones) {
-        if (pointInDropZoneGreen(dropPt.x, dropPt.y, dz)) {
+        if (cubeOverlapsDropZone(newCube, dz)) {
           hitZone = dz;
           break;
         }
       }
-      const valid = !!hitZone;
-      m.droppedCubes.push({ x: dropPt.x, y: dropPt.y, valid, zoneId: hitZone ? hitZone.id : null });
+      newCube.valid = !!hitZone;
+      newCube.zoneId = hitZone ? hitZone.id : null;
+      m.droppedCubes.push(newCube);
 
       if (hitZone) {
         if (!m.scoredDrops.has(hitZone.id)) {
           m.scoredDrops.add(hitZone.id);
+          m.lastCubeKnockMsg = null;
           addLog(`🟩 ปล่อยถุง${side === 'front' ? 'หน้า (SV1)' : 'หลัง (SV2)'} ลงจุดสีเขียว (${hitZone.c},${hitZone.r}) สำเร็จ! +15 คะแนน`, 'ok');
         } else {
           addLog(`ℹ️ ปล่อยซ้ำในจุด (${hitZone.c},${hitZone.r}) ที่ได้คะแนนไปแล้ว (+0 ตามกติกาข้อ 7)`, 'info');
@@ -2323,15 +2444,26 @@
         ctx.setLineDash([]);
       }
 
-      // Dropped 20x20 mm Supply Cubes
+      // Dropped 20x20 mm Supply Cubes (red = valid in green zone, orange + X = outside / knocked out!)
       for (const cube of state.match.droppedCubes) {
+        if (cube.offArena) continue;
         const p = worldTo2D(cube.x, cube.y);
-        const s = Math.max(7, 22 * scale);
+        const s = Math.max(8, 22 * scale);
         ctx.fillStyle = cube.valid ? '#dc2626' : '#f97316';
         ctx.fillRect(p.sx - s / 2, p.sy - s / 2, s, s);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = cube.pushed && !cube.valid ? '#fef08a' : '#ffffff';
+        ctx.lineWidth = cube.pushed && !cube.valid ? 2 : 1.5;
         ctx.strokeRect(p.sx - s / 2, p.sy - s / 2, s, s);
+        if (!cube.valid) {
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(p.sx - s * 0.3, p.sy - s * 0.3);
+          ctx.lineTo(p.sx + s * 0.3, p.sy + s * 0.3);
+          ctx.moveTo(p.sx + s * 0.3, p.sy - s * 0.3);
+          ctx.lineTo(p.sx - s * 0.3, p.sy + s * 0.3);
+          ctx.stroke();
+        }
       }
 
       // Draw 2WD POP-32 Robot (164x150 mm)
@@ -2534,8 +2666,9 @@
 
       // Dropped 3D Cubes (20x20x20 mm)
       for (const cube of state.match.droppedCubes) {
+        if (cube.offArena) continue;
         const cz = getElevationAt(cube.x, cube.y, f);
-        drawBox3D(cube.x, cube.y, cz + 1, 22, 22, 22, 0, cube.valid ? '#ef4444' : '#f97316', '#b91c1c', '#991b1b');
+        drawBox3D(cube.x, cube.y, cz + 1, 22, 22, 22, 0, cube.valid ? '#ef4444' : '#f97316', cube.valid ? '#b91c1c' : '#c2410c', cube.valid ? '#991b1b' : '#9a3412');
       }
 
       // 3D 2WD POP-32 Robot + Front & Rear Magazines
@@ -2950,7 +3083,7 @@
       return hOut >= 0 && hIn >= 0 && hOut === hIn;
     }
 
-    function solveFieldDijkstra(f, startC, startR, startDir) {
+    function solveFieldDijkstra(f, startC, startR, startDir, cubeHazards = null) {
       const totalStates = COLS * ROWS * 4;
       const INF = 1e9;
       const dist = new Float64Array(totalStates).fill(INF);
@@ -2974,15 +3107,17 @@
         const r = Math.floor(cellIdx / COLS);
         const d = u & 3;
         const brHere = fieldGetBridge(f, c, r);
+        const hazHere = cubeHazards ? cubeHazards.get(`${c},${r}`) : undefined;
 
         // In-place turns allowed on flat ground AND on flat 5cm Bridge Deck (`deck`),
-        // FORBIDDEN on sloped Ramp Up / Ramp Down!
+        // FORBIDDEN on sloped Ramp Up / Ramp Down! Penalized inside a cell that already holds a cube.
         if (!brHere || brHere.part === 'deck') {
           const turnOps = [[1, 7], [3, 7], [2, 12]];
+          const turnCubePen = (hazHere !== undefined) ? 350 : 0;
           for (const [delta, cost] of turnOps) {
             const nd = (d + delta) & 3;
             const v = sid(c, r, nd);
-            if (bestD + cost < dist[v]) { dist[v] = bestD + cost; parent[v] = u; }
+            if (bestD + cost + turnCubePen < dist[v]) { dist[v] = bestD + cost + turnCubePen; parent[v] = u; }
           }
         }
 
@@ -2995,7 +3130,14 @@
               const brNext = fieldGetBridge(f, nc, nr);
               const isBr = !!(brHere || brNext);
               const isSb = fieldIsSpeedBump(f, c, r) || fieldIsSpeedBump(f, nc, nr);
-              const stepCost = isBr ? 20 : (isSb ? 15 : 10);
+              let stepCost = isBr ? 20 : (isSb ? 15 : 10);
+              // Heavily penalize driving through any already-dropped cube's axis!
+              if (cubeHazards) {
+                const oppD = (d + 2) & 3;
+                if (hazHere !== undefined && (d === hazHere || oppD === hazHere)) stepCost += 500;
+                const hazNext = cubeHazards.get(`${nc},${nr}`);
+                if (hazNext !== undefined && (d === hazNext || oppD === hazNext)) stepCost += 500;
+              }
               const v = sid(nc, nr, d);
               if (bestD + stepCost < dist[v]) { dist[v] = bestD + stepCost; parent[v] = u; }
             }
@@ -3083,7 +3225,7 @@
         return false;
       }
 
-      // 3. Precompute all-pairs shortest distances (node 0 = START, 1..K = targets)
+      // 3. Precompute all-pairs shortest distances + chokepoint corridor Drop-Zone masks!
       const K = targets.length;
       const nodes = [{ kind: 'start', c: startC, r: startR, validDirs: [startDir] }, ...targets];
       const dijks = Array.from({ length: K + 1 }, () => [null, null, null, null]);
@@ -3094,7 +3236,27 @@
         }
       }
 
-      // 4. Exact Bitmask DP over (mask, lastNode, dir, frontUsed) respecting Front/Rear magazine limits!
+      // Detect chokepoint corridor Drop Zones (where dropping early blocks the way to far-side targets!)
+      for (let t = 0; t < K; t++) {
+        targets[t].farMask = 0;
+        if (targets[t].kind !== 'dz') continue;
+        const haz = new Map([[`${targets[t].c},${targets[t].r}`, targets[t].frontDir]]);
+        const testDk = solveFieldDijkstra(f, startC, startR, startDir, haz);
+        for (let u = 0; u < K; u++) {
+          if (u === t) continue;
+          let minClean = 1e9, minHaz = 1e9;
+          for (const d of targets[u].validDirs) {
+            minClean = Math.min(minClean, startDijk.dist[startDijk.sid(targets[u].c, targets[u].r, d)]);
+            minHaz = Math.min(minHaz, testDk.dist[testDk.sid(targets[u].c, targets[u].r, d)]);
+          }
+          if (minHaz - minClean >= 350) {
+            targets[t].farMask |= (1 << u);
+          }
+        }
+      }
+
+      // 4. Exact Bitmask DP over (mask, lastNode, dir, frontUsed) respecting Front/Rear magazine limits
+      //    AND ordering corridor chokepoint Drop Zones AFTER far-side targets so robot NEVER bulldozes its own cube!
       const maxF = Math.min(state.loadFrontMax, 10);
       const maxR = Math.min(state.loadRearMax, 10);
       const totalMasks = 1 << K;
@@ -3112,8 +3274,9 @@
       for (let t = 0; t < K; t++) {
         const tgt = targets[t];
         const mask = 1 << t;
+        const chokePen = (tgt.farMask && ((~mask) & tgt.farMask)) ? 380 : 0;
         for (const d of tgt.validDirs) {
-          const c = startDijk.dist[startDijk.sid(tgt.c, tgt.r, d)];
+          const c = startDijk.dist[startDijk.sid(tgt.c, tgt.r, d)] + chokePen;
           if (c >= 1e8) continue;
           if (tgt.kind === 'cp') {
             const kIdx = idxDP(mask, t + 1, d, 0);
@@ -3132,7 +3295,6 @@
 
       // DP transitions
       for (let mask = 1; mask < totalMasks; mask++) {
-        // Count how many drop zones are already visited in mask
         let dzDone = 0;
         for (let b = 0; b < K; b++) if ((mask & (1 << b)) && targets[b].kind === 'dz') dzDone++;
 
@@ -3151,8 +3313,9 @@
                 if (mask & (1 << nxt)) continue;
                 const tgt = targets[nxt];
                 const nMask = mask | (1 << nxt);
+                const chokePen = (tgt.farMask && ((~nMask) & tgt.farMask)) ? 380 : 0;
                 for (const nd of tgt.validDirs) {
-                  const leg = dk.dist[dk.sid(tgt.c, tgt.r, nd)];
+                  const leg = dk.dist[dk.sid(tgt.c, tgt.r, nd)] + chokePen;
                   if (leg >= 1e8) continue;
                   if (tgt.kind === 'cp') {
                     const kIdx = idxDP(nMask, nxt + 1, nd, fU);
@@ -3229,10 +3392,31 @@
       }
       visitSeq.reverse();
 
-      // 5. Compile optimal steps into clean visual POP-32 blocks!
+      // 5. Compile optimal steps into clean, CUBE-SAFE visual POP-32 blocks!
       const outBlocks = [makeBlock('beep', { times: 1 })];
       let curC = startC, curR = startR, curD = startDir;
+      let offX = 0, offY = 0; // Exact intra-cell mm offset tracker (cancels out pocket micro-shifts!)
       let cellsSinceAlign = 0;
+      const droppedHazards = new Map(); // "c,r" => greenDirIdx
+      let remFront = maxF, remRear = maxR;
+      const exploredEdgesSim = new Set();
+
+      function recordSimEdge(c1, r1, c2, r2) {
+        exploredEdgesSim.add(`${c1},${r1}->${c2},${r2}`);
+        exploredEdgesSim.add(`${c2},${r2}->${c1},${r1}`);
+      }
+
+      function canStepFlatSafe(c, r, dir) {
+        if (f.walls[r][c][DIR_LETTERS[dir]]) return false;
+        const nc = c + NAV_DIRS[dir].dc, nr = r + NAV_DIRS[dir].dr;
+        if (nc < 0 || nc >= COLS || nr < 0 || nr >= ROWS) return false;
+        if (fieldIsBlackHole(f, nc, nr)) return false;
+        if (fieldGetBridge(f, c, r) || fieldGetBridge(f, nc, nr)) return false;
+        if (fieldIsSpeedBump(f, c, r) || fieldIsSpeedBump(f, nc, nr)) return false;
+        const hazN = droppedHazards.get(`${nc},${nr}`);
+        if (hazN !== undefined && (dir === hazN || ((dir + 2) & 3) === hazN)) return false;
+        return true;
+      }
 
       function emitLegSteps(steps) {
         let i = 0;
@@ -3242,8 +3426,11 @@
             // Optional smart border alignment right before turning when facing a black border on flat floor!
             if (useAutoAlign && cellsSinceAlign >= 2 &&
                 !fieldGetBridge(f, st.c, st.r) && !fieldIsSpeedBump(f, st.c, st.r) &&
+                !droppedHazards.has(`${st.c},${st.r}`) &&
                 f.walls[st.r][st.c][DIR_LETTERS[st.fromDir]]) {
               outBlocks.push(makeBlock('align_border', { backoff: 65, speed: 28 }));
+              if (NAV_DIRS[st.fromDir].dc !== 0) offX = 0;
+              else offY = 0;
               cellsSinceAlign = 0;
             }
             const diff = (st.toDir - st.fromDir + 4) & 3;
@@ -3252,7 +3439,6 @@
             else if (diff === 2) outBlocks.push(makeBlock('turn_right', { deg: 180, speed: 45 }));
             i++;
           } else {
-            // Merge consecutive straight moves of the same terrain type
             const segDir = st.dir;
             const segTerrain = st.terrain;
             let run = 0;
@@ -3260,12 +3446,21 @@
                    steps[i + run].kind === 'move' &&
                    steps[i + run].dir === segDir &&
                    steps[i + run].terrain === segTerrain) {
+              recordSimEdge(steps[i + run].fromC, steps[i + run].fromR, steps[i + run].toC, steps[i + run].toR);
               run++;
             }
+            // Cancel any pending intra-cell micro-offset along this travel axis so robot returns dead-center!
+            const axisOff = NAV_DIRS[segDir].dc * offX + NAV_DIRS[segDir].dr * offY;
+            const exactMm = run * CELL_MM - axisOff;
+            if (NAV_DIRS[segDir].dc !== 0) offX = 0;
+            else offY = 0;
+
             if (segTerrain === 3) {
-              outBlocks.push(makeBlock('cross_bridge', { mm: run * CELL_MM, upSpeed: 72, downSpeed: 42 }));
+              outBlocks.push(makeBlock('cross_bridge', { mm: exactMm, upSpeed: 72, downSpeed: 42 }));
             } else if (segTerrain === 2) {
-              outBlocks.push(makeBlock('cross_bumps', { mm: run * CELL_MM, speed: 68 }));
+              outBlocks.push(makeBlock('cross_bumps', { mm: exactMm, speed: 68 }));
+            } else if (axisOff !== 0) {
+              outBlocks.push(makeBlock('fwd_mm', { mm: exactMm, speed: 55, guard: true }));
             } else {
               outBlocks.push(makeBlock('fwd_cells', { cells: run, speed: 55, guard: true }));
             }
@@ -3275,25 +3470,116 @@
         }
       }
 
-      for (const v of visitSeq) {
+      for (let vi = 0; vi < visitSeq.length; vi++) {
+        const v = visitSeq[vi];
         const tgt = nodes[v.nodeIdx];
-        const dk = (curC === startC && curR === startR && curD === startDir && outBlocks.length === 1)
-          ? startDijk
-          : solveFieldDijkstra(f, curC, curR, curD);
+        const dk = solveFieldDijkstra(f, curC, curR, curD, droppedHazards);
         const legSteps = reconstructFieldSteps(f, dk, curC, curR, curD, tgt.c, tgt.r, v.dir);
         if (legSteps) emitLegSteps(legSteps);
-        if (v.dropChoice === 1) outBlocks.push(makeBlock('drop_front'));
-        else if (v.dropChoice === 2) outBlocks.push(makeBlock('drop_rear'));
         curC = tgt.c; curR = tgt.r; curD = v.dir;
+
+        if (v.dropChoice === 1 || v.dropChoice === 2) {
+          // Look ahead at the NEXT leg to ensure ZERO collision with the newly dropped cube!
+          const nextV = (vi + 1 < visitSeq.length) ? visitSeq[vi + 1] : null;
+          const nextGoalC = nextV ? nodes[nextV.nodeIdx].c : startC;
+          const nextGoalR = nextV ? nodes[nextV.nodeIdx].r : startR;
+          const nextGoalD = nextV ? nextV.dir : bestReturnDir;
+          const lookDk = solveFieldDijkstra(f, curC, curR, curD, droppedHazards);
+          let lookSteps = null;
+          if (nextV) {
+            lookSteps = reconstructFieldSteps(f, lookDk, curC, curR, curD, nextGoalC, nextGoalR, nextGoalD);
+          } else {
+            let bestRD = 0, bestRC = INF;
+            for (let rd = 0; rd < 4; rd++) {
+              const rc = lookDk.dist[lookDk.sid(startC, startR, rd)];
+              if (rc < bestRC) { bestRC = rc; bestRD = rd; }
+            }
+            lookSteps = reconstructFieldSteps(f, lookDk, curC, curR, curD, startC, startR, bestRD);
+          }
+
+          const firstNext = (lookSteps && lookSteps.length) ? lookSteps[0] : null;
+          const oppD = (curD + 2) & 3;
+
+          // Case B: Pass-Through Rear Drop (when next move drives straight THROUGH our Front green half!)
+          if (v.dropChoice === 1 && remRear > 0 &&
+              firstNext && firstNext.kind === 'move' && firstNext.dir === curD && firstNext.terrain === 1 &&
+              canStepFlatSafe(curC, curR, curD)) {
+            const axisOff = NAV_DIRS[curD].dc * offX + NAV_DIRS[curD].dr * offY;
+            outBlocks.push(makeBlock('fwd_mm', { mm: 195 - axisOff, speed: 50, guard: false }));
+            outBlocks.push(makeBlock('drop_rear'));
+            outBlocks.push(makeBlock('fwd_mm', { mm: 105, speed: 50, guard: true }));
+            if (NAV_DIRS[curD].dc !== 0) offX = 0;
+            else offY = 0;
+            remRear--;
+            droppedHazards.set(`${tgt.c},${tgt.r}`, tgt.frontDir);
+            recordSimEdge(curC, curR, firstNext.toC, firstNext.toR);
+            curC = firstNext.toC;
+            curR = firstNext.toR;
+            cellsSinceAlign++;
+          } else if (v.dropChoice === 1) {
+            // Front drop -> pull cleanly BACK away from cube before any turn!
+            outBlocks.push(makeBlock('drop_front'));
+            remFront--;
+            droppedHazards.set(`${tgt.c},${tgt.r}`, tgt.frontDir);
+            if (canStepFlatSafe(curC, curR, oppD)) {
+              const axisOff = NAV_DIRS[oppD].dc * offX + NAV_DIRS[oppD].dr * offY;
+              if (axisOff !== 0) outBlocks.push(makeBlock('bwd_mm', { mm: CELL_MM - axisOff, speed: 45 }));
+              else outBlocks.push(makeBlock('bwd_cells', { cells: 1, speed: 45 }));
+              if (NAV_DIRS[oppD].dc !== 0) offX = 0;
+              else offY = 0;
+              const bc = curC + NAV_DIRS[oppD].dc, br = curR + NAV_DIRS[oppD].dr;
+              recordSimEdge(curC, curR, bc, br);
+              curC = bc; curR = br;
+            } else {
+              // Pocket wall directly behind: micro-shift 35 mm away from Front cube to clear 90-deg turn corners!
+              outBlocks.push(makeBlock('bwd_mm', { mm: 35, speed: 38 }));
+              offX += NAV_DIRS[oppD].dc * 35;
+              offY += NAV_DIRS[oppD].dr * 35;
+            }
+          } else {
+            // Rear drop -> pull cleanly FORWARD away from cube before any turn!
+            outBlocks.push(makeBlock('drop_rear'));
+            remRear--;
+            droppedHazards.set(`${tgt.c},${tgt.r}`, tgt.frontDir);
+            const pullsForwardNaturally = firstNext && firstNext.kind === 'move' && firstNext.dir === curD;
+            if (!pullsForwardNaturally) {
+              if (canStepFlatSafe(curC, curR, curD)) {
+                const axisOff = NAV_DIRS[curD].dc * offX + NAV_DIRS[curD].dr * offY;
+                if (axisOff !== 0) outBlocks.push(makeBlock('fwd_mm', { mm: CELL_MM - axisOff, speed: 50, guard: true }));
+                else outBlocks.push(makeBlock('fwd_cells', { cells: 1, speed: 50, guard: true }));
+                if (NAV_DIRS[curD].dc !== 0) offX = 0;
+                else offY = 0;
+                const fc = curC + NAV_DIRS[curD].dc, fr = curR + NAV_DIRS[curD].dr;
+                recordSimEdge(curC, curR, fc, fr);
+                curC = fc; curR = fr;
+              } else {
+                // Pocket wall directly ahead: micro-shift 35 mm away from Rear cube (still 13 mm clear of black border!)
+                outBlocks.push(makeBlock('fwd_mm', { mm: 35, speed: 38, guard: false }));
+                offX += NAV_DIRS[curD].dc * 35;
+                offY += NAV_DIRS[curD].dr * 35;
+              }
+            }
+          }
+        }
       }
 
-      // Final return home leg
-      if (useSmartHome) {
+      // Final return home leg (guaranteed cube-collision-free!)
+      const retDijk = solveFieldDijkstra(f, curC, curR, curD, droppedHazards);
+      let finalRetDir = 0, finalRetCost = INF;
+      for (let rd = 0; rd < 4; rd++) {
+        const rc = retDijk.dist[retDijk.sid(startC, startR, rd)];
+        if (rc < finalRetCost) { finalRetCost = rc; finalRetDir = rd; }
+      }
+      const retSteps = reconstructFieldSteps(f, retDijk, curC, curR, curD, startC, startR, finalRetDir);
+      // Only use midReturnHome if aligned cleanly to tile center (offX===0 && offY===0) and all cube-safe edges explored!
+      const canUseSmartReturnHome = useSmartHome && offX === 0 && offY === 0 && retSteps && retSteps.every(st =>
+        st.kind === 'turn' || exploredEdgesSim.has(`${st.fromC},${st.fromR}->${st.toC},${st.toR}`)
+      );
+
+      if (canUseSmartReturnHome) {
         outBlocks.push(makeBlock('return_home', { speed: 60 }));
-      } else {
-        const retDijk = solveFieldDijkstra(f, curC, curR, curD);
-        const retSteps = reconstructFieldSteps(f, retDijk, curC, curR, curD, startC, startR, bestReturnDir);
-        if (retSteps) emitLegSteps(retSteps);
+      } else if (retSteps) {
+        emitLegSteps(retSteps);
       }
 
       outBlocks.push(makeBlock('stop'));
@@ -3948,12 +4234,14 @@
         retryCount: 0,
         scoredCPs: new Set(),
         scoredDrops: new Set(),
+        lockedRetryDrops: new Set(),
         returnedStart: false,
         droppedCubes: [],
         cubesFront: state.loadFrontMax,
         cubesRear: state.loadRearMax,
         blackTouchS: 0,
         lastRuleViolation: null,
+        lastCubeKnockMsg: null,
         completed: false
       };
       state.exec = { queue: [], idx: -1, action: null };
@@ -4004,6 +4292,9 @@
       if (m.lastRuleViolation) {
         ban.className = 'flex-1 px-2.5 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-500 font-bold';
         ban.textContent = `🚨 ${m.lastRuleViolation}`;
+      } else if (m.lastCubeKnockMsg) {
+        ban.className = 'flex-1 px-2.5 py-1.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-rose-500 font-bold';
+        ban.textContent = `💥 ${m.lastCubeKnockMsg}`;
       } else if (rob.holeOverlapPct > 0) {
         ban.className = 'flex-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-500 font-semibold';
         ban.textContent = `⚠️ แตะขอบหลุมดำ ${rob.holeOverlapPct}% (ห้ามเกิน 50% ตามกติกาหน้า 31!)`;
