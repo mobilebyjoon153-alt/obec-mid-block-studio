@@ -109,7 +109,7 @@
             </span>
           </div>
           <p class="text-xs text-[var(--muted-foreground)]">
-            2WD (M1/M2) • 2 Encoders (A6/A7) • 4 Front IR (A0–A3) • ชุดปล่อย หน้า–หลัง (SV1/SV2 ≤ 10 ก้อน) • ห้ามเดินตามเส้นดำ
+            2WD (M1/M2) • 2 Encoders (A6/A7) • IR 4 มุม (ซ้ายบน A0 / ขวาบน A1 / ล่างขวา A2 / ล่างซ้าย A3) • ชุดปล่อย หน้า–หลัง (SV1/SV2 ≤ 10 ก้อน) • ห้ามเดินตามเส้นดำ
           </p>
         </div>
       </div>
@@ -473,13 +473,13 @@
 
         <!-- TAB 3: LIVE TELEMETRY, CUBE LOADER & PINOUT -->
         <div id="tabPanelTelemetry" class="hidden flex-1 flex-col gap-2.5 overflow-y-auto scroll-thin">
-          <!-- 4 Front IR Live Meters -->
+          <!-- 4 Corner IR Live Meters (2x2 Robot Layout: FL/FR top, BL/BR bottom) -->
           <div class="rounded-xl border border-[var(--border)] bg-[var(--background)] p-3">
             <div class="flex items-center justify-between mb-2">
-              <span class="font-bold text-xs">👁️ เซนเซอร์แสงหน้า 4 ตัว (A0–A3)</span>
+              <span class="font-bold text-xs">👁️ เซนเซอร์แสง 4 มุม (A0–A3)</span>
               <span id="telIrState" class="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-500">SAFE WHITE</span>
             </div>
-            <div id="irMeterGrid" class="grid grid-cols-4 gap-2 text-center"></div>
+            <div id="irMeterGrid" class="grid grid-cols-2 gap-2 text-center"></div>
           </div>
 
           <!-- Dual Encoders & Pose -->
@@ -533,7 +533,7 @@
             <table class="w-full text-left border-collapse">
               <tbody class="divide-y divide-[var(--border)]">
                 <tr><td class="py-1 font-mono font-bold">M1 / M2</td><td class="py-1 text-[var(--muted-foreground)]">มอเตอร์ล้อซ้าย / ล้อขวา (2WD)</td></tr>
-                <tr><td class="py-1 font-mono font-bold">A0 – A3</td><td class="py-1 text-[var(--muted-foreground)]">IR หน้า 4 ตัว (FL, ML, MR, FR)</td></tr>
+                <tr><td class="py-1 font-mono font-bold">A0 – A3</td><td class="py-1 text-[var(--muted-foreground)]">IR 4 มุม: A0 ซ้ายบน(FL), A1 ขวาบน(FR), A2 ล่างขวา(BR), A3 ล่างซ้าย(BL)</td></tr>
                 <tr><td class="py-1 font-mono font-bold">A6 / A7</td><td class="py-1 text-[var(--muted-foreground)]">Encoder ซ้าย / ขวา (Interrupt)</td></tr>
                 <tr><td class="py-1 font-mono font-bold">SV1 / SV2</td><td class="py-1 text-[var(--muted-foreground)]">เซอร์โวปล่อย หน้า / หลัง (≤10 ก้อน)</td></tr>
                 <tr><td class="py-1 font-mono font-bold">ขนาดหุ่น</td><td class="py-1 text-emerald-500 font-semibold">164×150 มม. (≤ 200×200 มม. ✅)</td></tr>
@@ -587,8 +587,13 @@
     const ROBOT_WID = 150;          // mm (left -75, right +75)
     const WHEEL_HALF_TRACK = 64;    // mm (wheelbase = 128 mm)
     const WHEEL_RADIUS_FOOT = 18;   // mm contact patch half-length
-    const IR_OFFSET_X = 65;         // Front IR bar sits 65 mm ahead of axle
-    const IR_OFFSETS_Y = [-48, -16, 16, 48]; // FL(A0), ML(A1), MR(A2), FR(A3)
+    // 4 Corner Analog IR Sensors (Clockwise from Top-Left): ซ้ายบน(FL), ขวาบน(FR), ล่างขวา(BR), ล่างซ้าย(BL)
+    const IR_CORNERS = [
+      { ch: 0, code: 'A0 FL', label: 'ซ้ายบน (FL)',  lx:  65, ly: -52 },
+      { ch: 1, code: 'A1 FR', label: 'ขวาบน (FR)',   lx:  65, ly:  52 },
+      { ch: 2, code: 'A2 BR', label: 'ล่างขวา (BR)', lx: -65, ly:  52 },
+      { ch: 3, code: 'A3 BL', label: 'ล่างซ้าย (BL)', lx: -65, ly: -52 }
+    ];
     const DROP_FRONT_X = 94;        // Front magazine chute drop point (2 mm clear of 82+10)
     const DROP_REAR_X = -94;        // Rear magazine chute drop point
     const CUBE_HALF = 10;           // 20x20x20 mm official cube (PDF p.31: 1.5-2 cm)
@@ -642,28 +647,34 @@
       bwd_cells: {
         cat: 'motion',
         label: 'ถอยหลัง (ช่อง)',
-        defaults: { cells: 1, speed: 45 },
+        defaults: { cells: 1, speed: 45, guard: false },
         renderText: (p) => [
           { t: 'ถอยหลัง' },
           { k: 'cells', type: 'number', min: 1, max: 7, step: 1, w: 46 },
           { t: 'ช่อง • เร็ว' },
           { k: 'speed', type: 'number', min: 25, max: 100, step: 5, w: 50 },
-          { t: '%' }
+          { t: '% • กันดำหลัง' },
+          { k: 'guard', type: 'bool' }
         ],
-        toCpp: (p) => `midBackwardCells(${intVal(p.cells,1)}, ${intVal(p.speed,45)});`
+        toCpp: (p) => p.guard
+          ? `midBackwardCells(${intVal(p.cells,1)}, ${intVal(p.speed,45)}, true);`
+          : `midBackwardCells(${intVal(p.cells,1)}, ${intVal(p.speed,45)});`
       },
       bwd_mm: {
         cat: 'motion',
         label: 'ถอยหลัง (มม.)',
-        defaults: { mm: 100, speed: 45 },
+        defaults: { mm: 100, speed: 45, guard: false },
         renderText: (p) => [
           { t: 'ถอยหลัง' },
           { k: 'mm', type: 'number', min: 10, max: 1500, step: 10, w: 58 },
           { t: 'มม. • เร็ว' },
           { k: 'speed', type: 'number', min: 25, max: 100, step: 5, w: 50 },
-          { t: '%' }
+          { t: '% • กันดำหลัง' },
+          { k: 'guard', type: 'bool' }
         ],
-        toCpp: (p) => `midBackwardMm(${intVal(p.mm,100)}, ${intVal(p.speed,45)});`
+        toCpp: (p) => p.guard
+          ? `midBackwardMm(${intVal(p.mm,100)}, ${intVal(p.speed,45)}, true);`
+          : `midBackwardMm(${intVal(p.mm,100)}, ${intVal(p.speed,45)});`
       },
       turn_left: {
         cat: 'motion',
@@ -704,10 +715,10 @@
       },
       align_border: {
         cat: 'ir',
-        label: 'แตะขอบดำปรับตรง+ถอย',
+        label: 'แตะขอบหน้าปรับตรง+ถอย (FL/FR)',
         defaults: { backoff: 65, speed: 28 },
         renderText: (p) => [
-          { t: '📐 แตะขอบดำปรับตรง (<1.5วิ) แล้วถอย' },
+          { t: '📐 แตะขอบหน้า (FL/FR) ปรับตรง (<1.5วิ) แล้วถอย' },
           { k: 'backoff', type: 'number', min: 35, max: 200, step: 5, w: 54 },
           { t: 'มม. • เร็ว' },
           { k: 'speed', type: 'number', min: 22, max: 40, step: 2, w: 48 },
@@ -717,16 +728,42 @@
       },
       fwd_to_border: {
         cat: 'ir',
-        label: 'เดินจนเจอขอบดำ+ถอย',
+        label: 'เดินเจอขอบหน้า+ถอย (FL/FR)',
         defaults: { backoff: 65, speed: 42 },
         renderText: (p) => [
-          { t: '🛑 เดินชนขอบดำแล้วถอย' },
+          { t: '🛑 เดินชนขอบหน้า (FL/FR) แล้วถอย' },
           { k: 'backoff', type: 'number', min: 35, max: 200, step: 5, w: 54 },
           { t: 'มม. • เร็ว' },
           { k: 'speed', type: 'number', min: 25, max: 70, step: 5, w: 48 },
           { t: '%' }
         ],
         toCpp: (p) => `midForwardToBorderAndBack(${intVal(p.backoff,65)}, ${intVal(p.speed,42)});`
+      },
+      align_rear_border: {
+        cat: 'ir',
+        label: 'ถอยแตะขอบหลังปรับตรง+หน้า (BL/BR)',
+        defaults: { forward: 65, speed: 28 },
+        renderText: (p) => [
+          { t: '📐 ถอยแตะขอบหลัง (BL/BR) ปรับตรง (<1.5วิ) เดินหน้า' },
+          { k: 'forward', type: 'number', min: 35, max: 200, step: 5, w: 54 },
+          { t: 'มม. • เร็ว' },
+          { k: 'speed', type: 'number', min: 22, max: 40, step: 2, w: 48 },
+          { t: '%' }
+        ],
+        toCpp: (p) => `midAlignRearBorderAndFwd(${intVal(p.forward,65)}, ${intVal(p.speed,28)});`
+      },
+      bwd_to_border: {
+        cat: 'ir',
+        label: 'ถอยเจอขอบหลัง+เดินหน้า (BL/BR)',
+        defaults: { forward: 65, speed: 42 },
+        renderText: (p) => [
+          { t: '🛑 ถอยชนขอบหลัง (BL/BR) แล้วเดินหน้า' },
+          { k: 'forward', type: 'number', min: 35, max: 200, step: 5, w: 54 },
+          { t: 'มม. • เร็ว' },
+          { k: 'speed', type: 'number', min: 25, max: 70, step: 5, w: 48 },
+          { t: '%' }
+        ],
+        toCpp: (p) => `midBackwardToBorderAndFwd(${intVal(p.forward,65)}, ${intVal(p.speed,42)});`
       },
       cross_bumps: {
         cat: 'obs',
@@ -1593,9 +1630,9 @@
         resolveCubeCollisions();
       }
 
-      // 1. Sample 4 Front Analog IR Sensors (A0-A3)
+      // 1. Sample 4 Corner Analog IR Sensors (A0:FL ซ้ายบน, A1:FR ขวาบน, A2:BR ล่างขวา, A3:BL ล่างซ้าย)
       for (let i = 0; i < 4; i++) {
-        const pt = robotLocalToWorld(rob, IR_OFFSET_X, IR_OFFSETS_Y[i]);
+        const pt = robotLocalToWorld(rob, IR_CORNERS[i].lx, IR_CORNERS[i].ly);
         const blk = pointOnBlackSurface(pt.x, pt.y, field);
         rob.irBlack[i] = blk;
         const noise = (Math.random() - 0.5) * 40;
@@ -1795,9 +1832,9 @@
         case 'fwd_mm':
           return { kind: 'drive', targetMm: intVal(p.mm, 150), doneMm: 0, dir: 1, speed: intVal(p.speed, 55), guardBlack: !!p.guard, bumpBoost: false, bridgeMode: false };
         case 'bwd_cells':
-          return { kind: 'drive', targetMm: intVal(p.cells, 1) * CELL_MM, doneMm: 0, dir: -1, speed: intVal(p.speed, 45), guardBlack: false, bumpBoost: false, bridgeMode: false };
+          return { kind: 'drive', targetMm: intVal(p.cells, 1) * CELL_MM, doneMm: 0, dir: -1, speed: intVal(p.speed, 45), guardBlack: !!p.guard, bumpBoost: false, bridgeMode: false };
         case 'bwd_mm':
-          return { kind: 'drive', targetMm: intVal(p.mm, 100), doneMm: 0, dir: -1, speed: intVal(p.speed, 45), guardBlack: false, bumpBoost: false, bridgeMode: false };
+          return { kind: 'drive', targetMm: intVal(p.mm, 100), doneMm: 0, dir: -1, speed: intVal(p.speed, 45), guardBlack: !!p.guard, bumpBoost: false, bridgeMode: false };
         case 'turn_left':
           return { kind: 'turn', targetDeg: intVal(p.deg, 90), doneDeg: 0, dir: -1, speed: intVal(p.speed, 45) };
         case 'turn_right':
@@ -1808,6 +1845,10 @@
           return { kind: 'align_border', phase: 'approach', backoffMm: Math.max(35, intVal(p.backoff, 65)), doneBackMm: 0, speed: intVal(p.speed, 28), touchElapsed: 0, searchMm: 0 };
         case 'fwd_to_border':
           return { kind: 'fwd_to_border', phase: 'approach', backoffMm: Math.max(35, intVal(p.backoff, 65)), doneBackMm: 0, speed: intVal(p.speed, 42), searchMm: 0 };
+        case 'align_rear_border':
+          return { kind: 'align_rear_border', phase: 'approach', forwardMm: Math.max(35, intVal(p.forward, 65)), doneFwdMm: 0, speed: intVal(p.speed, 28), touchElapsed: 0, searchMm: 0 };
+        case 'bwd_to_border':
+          return { kind: 'bwd_to_border', phase: 'approach', forwardMm: Math.max(35, intVal(p.forward, 65)), doneFwdMm: 0, speed: intVal(p.speed, 42), searchMm: 0 };
         case 'cross_bumps':
           return { kind: 'drive', targetMm: intVal(p.mm, 300), doneMm: 0, dir: 1, speed: intVal(p.speed, 68), guardBlack: false, bumpBoost: true, bridgeMode: false };
         case 'cross_bridge':
@@ -1942,9 +1983,15 @@
         updateRobotSensorsAndRules(dt);
         if (!m.running) return 'aborted';
 
-        if (dAct.dir > 0 && dAct.guardBlack && rob.irBlack.some(Boolean)) {
-          addLog('🛡️ IR Black-Guard ตรวจเจอขอบดำ/หลุมดำ! เบรกและถอย 45 มม. ทันที', 'warn');
-          return 'guard_retreat';
+        const frontBlack = rob.irBlack[0] || rob.irBlack[1]; // A0 FL (ซ้ายบน) / A1 FR (ขวาบน)
+        const rearBlack  = rob.irBlack[2] || rob.irBlack[3]; // A2 BR (ล่างขวา) / A3 BL (ล่างซ้าย)
+        if (dAct.dir > 0 && dAct.guardBlack && frontBlack) {
+          addLog('🛡️ IR หน้า (FL/FR) ตรวจเจอขอบดำ/หลุมดำ! เบรกและถอย 45 มม. ทันที', 'warn');
+          return 'guard_retreat_back';
+        }
+        if (dAct.dir < 0 && dAct.guardBlack && rearBlack) {
+          addLog('🛡️ IR หลัง (BL/BR) ตรวจเจอขอบดำ/หลุมดำ! เบรกและเดินหน้า 45 มม. ทันที', 'warn');
+          return 'guard_retreat_fwd';
         }
         return dAct.doneMm >= dAct.targetMm - 0.1 ? 'done' : 'running';
       }
@@ -1966,8 +2013,9 @@
       if (act.kind === 'drive') {
         const res = runElementaryDrive(act);
         if (res === 'aborted') return;
-        if (res === 'guard_retreat') {
-          state.exec.action = { kind: 'drive', targetMm: 45, doneMm: 0, dir: -1, speed: 42, guardBlack: false, bumpBoost: false, bridgeMode: false, fromHome: true };
+        if (res === 'guard_retreat_back' || res === 'guard_retreat_fwd') {
+          const retDir = res === 'guard_retreat_back' ? -1 : 1;
+          state.exec.action = { kind: 'drive', targetMm: 45, doneMm: 0, dir: retDir, speed: 42, guardBlack: false, bumpBoost: false, bridgeMode: false, fromHome: true };
           return;
         }
         if (res === 'done') done = true;
@@ -2008,8 +2056,9 @@
             if (act.subAct.kind === 'turn') res = runElementaryTurn(act.subAct);
             else if (act.subAct.kind === 'drive') res = runElementaryDrive(act.subAct);
             if (res === 'aborted') return;
-            if (res === 'guard_retreat') {
-              act.subAct = { kind: 'drive', targetMm: 45, doneMm: 0, dir: -1, speed: 42, guardBlack: false, bumpBoost: false, bridgeMode: false, fromHome: true };
+            if (res === 'guard_retreat_back' || res === 'guard_retreat_fwd') {
+              const retDir = res === 'guard_retreat_back' ? -1 : 1;
+              act.subAct = { kind: 'drive', targetMm: 45, doneMm: 0, dir: retDir, speed: 42, guardBlack: false, bumpBoost: false, bridgeMode: false, fromHome: true };
               return;
             }
             if (res === 'done') {
@@ -2032,24 +2081,23 @@
           updateRobotSensorsAndRules(dt);
           if (!m.running) return;
 
-          if (rob.irBlack.some(Boolean) || act.searchMm >= 220) {
+          if ((rob.irBlack[0] || rob.irBlack[1]) || act.searchMm >= 220) {
             act.phase = 'square';
             act.touchElapsed = 0;
           }
         } else if (act.phase === 'square') {
-          // Snap heading cleanly to nearest 90-deg orthogonal border normal (simulating FL/FR squaring!)
+          // Snap heading cleanly to nearest 90-deg orthogonal border normal (simulating FL[A0]/FR[A1] squaring!)
           const nearest90 = Math.round(rob.headingDeg / 90) * 90;
           const diff = normDeg(nearest90 - rob.headingDeg);
           const turnStep = Math.sign(diff) * Math.min(Math.abs(diff), 95 * dt);
           rob.headingDeg = normDeg(rob.headingDeg + turnStep);
           act.touchElapsed += dt;
 
-          // Keep front IR gently kissing border inner edge (20 mm) so wheels stay 65 mm back on white!
+          // Keep front corner IRs gently kissing border inner edge (20 mm) so wheels stay 65 mm back on white!
           updateRobotSensorsAndRules(dt);
           if (!m.running) return;
 
           if ((Math.abs(diff) < 0.25 && act.touchElapsed >= 0.22) || act.touchElapsed >= 1.5) {
-            // Compute exact snap to border inner edge + backoff
             act.phase = 'backoff';
           }
         } else if (act.phase === 'backoff') {
@@ -2077,7 +2125,7 @@
           pushTrailPoint();
           updateRobotSensorsAndRules(dt);
           if (!m.running) return;
-          if (rob.irBlack.some(Boolean) || act.searchMm >= 2100) {
+          if ((rob.irBlack[0] || rob.irBlack[1]) || act.searchMm >= 2100) {
             act.phase = 'backoff';
           }
         } else {
@@ -2092,6 +2140,77 @@
           updateRobotSensorsAndRules(dt);
           if (!m.running) return;
           if (act.doneBackMm >= act.backoffMm - 0.1) done = true;
+        }
+      } else if (act.kind === 'align_rear_border') {
+        if (act.phase === 'approach') {
+          const stepMm = (act.speed * 5.2) * dt;
+          const rad = deg2rad(rob.headingDeg);
+          rob.x -= Math.cos(rad) * stepMm;
+          rob.y -= Math.sin(rad) * stepMm;
+          act.searchMm += stepMm;
+          rob.encL -= stepMm * TICKS_PER_MM;
+          rob.encR -= stepMm * TICKS_PER_MM;
+          pushTrailPoint();
+          updateRobotSensorsAndRules(dt);
+          if (!m.running) return;
+
+          if ((rob.irBlack[2] || rob.irBlack[3]) || act.searchMm >= 220) {
+            act.phase = 'square';
+            act.touchElapsed = 0;
+          }
+        } else if (act.phase === 'square') {
+          // Snap heading cleanly to nearest 90-deg orthogonal border normal (simulating BL[A3]/BR[A2] squaring!)
+          const nearest90 = Math.round(rob.headingDeg / 90) * 90;
+          const diff = normDeg(nearest90 - rob.headingDeg);
+          const turnStep = Math.sign(diff) * Math.min(Math.abs(diff), 95 * dt);
+          rob.headingDeg = normDeg(rob.headingDeg + turnStep);
+          act.touchElapsed += dt;
+          updateRobotSensorsAndRules(dt);
+          if (!m.running) return;
+
+          if ((Math.abs(diff) < 0.25 && act.touchElapsed >= 0.22) || act.touchElapsed >= 1.5) {
+            act.phase = 'forward';
+          }
+        } else if (act.phase === 'forward') {
+          const stepMm = Math.min(act.forwardMm - act.doneFwdMm, 260 * dt);
+          const rad = deg2rad(rob.headingDeg);
+          rob.x += Math.cos(rad) * stepMm;
+          rob.y += Math.sin(rad) * stepMm;
+          act.doneFwdMm += stepMm;
+          rob.encL += stepMm * TICKS_PER_MM;
+          rob.encR += stepMm * TICKS_PER_MM;
+          pushTrailPoint();
+          updateRobotSensorsAndRules(dt);
+          if (!m.running) return;
+          if (act.doneFwdMm >= act.forwardMm - 0.1) done = true;
+        }
+      } else if (act.kind === 'bwd_to_border') {
+        if (act.phase === 'approach') {
+          const stepMm = (act.speed * 5.8) * dt;
+          const rad = deg2rad(rob.headingDeg);
+          rob.x -= Math.cos(rad) * stepMm;
+          rob.y -= Math.sin(rad) * stepMm;
+          act.searchMm += stepMm;
+          rob.encL -= stepMm * TICKS_PER_MM;
+          rob.encR -= stepMm * TICKS_PER_MM;
+          pushTrailPoint();
+          updateRobotSensorsAndRules(dt);
+          if (!m.running) return;
+          if ((rob.irBlack[2] || rob.irBlack[3]) || act.searchMm >= 2100) {
+            act.phase = 'forward';
+          }
+        } else {
+          const stepMm = Math.min(act.forwardMm - act.doneFwdMm, 260 * dt);
+          const rad = deg2rad(rob.headingDeg);
+          rob.x += Math.cos(rad) * stepMm;
+          rob.y += Math.sin(rad) * stepMm;
+          act.doneFwdMm += stepMm;
+          rob.encL += stepMm * TICKS_PER_MM;
+          rob.encR += stepMm * TICKS_PER_MM;
+          pushTrailPoint();
+          updateRobotSensorsAndRules(dt);
+          if (!m.running) return;
+          if (act.doneFwdMm >= act.forwardMm - 0.1) done = true;
         }
       } else if (act.kind === 'drop') {
         if (!act.dropped) {
@@ -2521,22 +2640,28 @@
       ctx.fillText(String(state.match.cubesFront), len / 2 - mW / 2 - 4, 4);
       ctx.fillText(String(state.match.cubesRear), -len / 2 + mW / 2 + 4, 4);
 
-      // Front 4-IR Sensor Bar (A0-A3)
-      const irX = IR_OFFSET_X * scale;
+      // 4 Corner IR Sensors (A0:FL ซ้ายบน, A1:FR ขวาบน, A2:BR ล่างขวา, A3:BL ล่างซ้าย)
+      const irF = IR_CORNERS[0].lx * scale;
+      const irR = IR_CORNERS[2].lx * scale;
+      const irSpan = Math.abs(IR_CORNERS[0].ly) * scale;
       ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.5;
+      // Front & Rear subtle sensor mount struts
       ctx.beginPath();
-      ctx.moveTo(irX, IR_OFFSETS_Y[0] * scale);
-      ctx.lineTo(irX, IR_OFFSETS_Y[3] * scale);
+      ctx.moveTo(irF, -irSpan); ctx.lineTo(irF, irSpan);
+      ctx.moveTo(irR, -irSpan); ctx.lineTo(irR, irSpan);
       ctx.stroke();
 
       for (let i = 0; i < 4; i++) {
+        const c = IR_CORNERS[i];
+        const sx = c.lx * scale;
+        const sy = c.ly * scale;
         ctx.beginPath();
-        ctx.arc(irX, IR_OFFSETS_Y[i] * scale, 4, 0, Math.PI * 2);
+        ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
         ctx.fillStyle = rob.irBlack[i] ? '#ef4444' : '#22c55e';
         ctx.fill();
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1;
+        ctx.lineWidth = 1.2;
         ctx.stroke();
       }
 
@@ -2695,14 +2820,19 @@
       const mr = robotLocalToWorld(rob, -58, 0);
       drawBox3D(mr.x, mr.y, baseZ + 18, 30, 32, 62, yaw, '#c084fc', '#9333ea', '#7e22ce');
 
-      // 4 Front IR Sensor LEDs glowing above floor
+      // 4 Corner IR Sensor Pods & LEDs (A0:FL ซ้ายบน, A1:FR ขวาบน, A2:BR ล่างขวา, A3:BL ล่างซ้าย)
       for (let i = 0; i < 4; i++) {
-        const pt = robotLocalToWorld(rob, IR_OFFSET_X, IR_OFFSETS_Y[i]);
-        const pr = project3D(pt.x, pt.y, baseZ + 8);
+        const c = IR_CORNERS[i];
+        const pt = robotLocalToWorld(rob, c.lx, c.ly);
+        drawBox3D(pt.x, pt.y, baseZ + 2, 14, 14, 10, yaw, '#475569', '#1e293b', '#334155');
+        const pr = project3D(pt.x, pt.y, baseZ + 12);
         ctx.beginPath();
-        ctx.arc(pr.sx, pr.sy, 4, 0, Math.PI * 2);
+        ctx.arc(pr.sx, pr.sy, 4.5, 0, Math.PI * 2);
         ctx.fillStyle = rob.irBlack[i] ? '#ef4444' : '#22c55e';
         ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
       }
     }
 
@@ -3903,8 +4033,10 @@
         case 'turn_left':    return `↺ เลี้ยวซ้าย ${intVal(p.deg,90)}°`;
         case 'turn_right':   return `↻ เลี้ยวขวา ${intVal(p.deg,90)}°`;
         case 'return_home':  return `🏠 กลับบ้าน START อัตโนมัติ (ทางเร็วสุด ${intVal(p.speed,60)}%)`;
-        case 'align_border': return `📐 แตะขอบดำปรับตรง + ถอย ${intVal(p.backoff,65)} มม.`;
-        case 'fwd_to_border':return `🛑 เดินชนขอบดำ + ถอย ${intVal(p.backoff,65)} มม.`;
+        case 'align_border':      return `📐 แตะขอบหน้า (FL/FR) ปรับตรง + ถอย ${intVal(p.backoff,65)} มม.`;
+        case 'fwd_to_border':     return `🛑 เดินชนขอบหน้า (FL/FR) + ถอย ${intVal(p.backoff,65)} มม.`;
+        case 'align_rear_border': return `📐 ถอยแตะขอบหลัง (BL/BR) ปรับตรง + เดินหน้า ${intVal(p.forward,65)} มม.`;
+        case 'bwd_to_border':     return `🛑 ถอยชนขอบหลัง (BL/BR) + เดินหน้า ${intVal(p.forward,65)} มม.`;
         case 'cross_bumps':  return `🪵 ข้ามลูกระนาด ${intVal(p.mm,300)} มม.`;
         case 'cross_bridge': return `🌉 ข้ามสะพาน 5 ซม. (${intVal(p.mm,600)} มม.)`;
         case 'drop_front':   return `📦 ปล่อยถุงยังชีพ ด้านหน้า (SV1)`;
@@ -4002,7 +4134,7 @@
         '// ============================================================================',
         '// mid_mission.h — Generated by OBEC Mid-Level POP-32 Block Studio',
         `// Grade Level: ${gradeLabel(state.grade)} | 100% OBEC 70th Rule Compliant`,
-        '// Hardware: POP-32, 2WD (M1/M2), 2 Encoders (A6/A7), 4 IR (A0-A3), SV1/SV2',
+        '// Hardware: POP-32, 2WD (M1/M2), 2 Encoders (A6/A7), 4 Corner IR (A0:FL, A1:FR, A2:BR, A3:BL), SV1/SV2',
         '// ============================================================================',
         '#ifndef MID_MISSION_H',
         '#define MID_MISSION_H',
@@ -4343,8 +4475,11 @@
         ban.className = 'flex-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-500 font-semibold';
         ban.textContent = `⚠️ แตะขอบหลุมดำ ${rob.holeOverlapPct}% (ห้ามเกิน 50% ตามกติกาหน้า 31!)`;
       } else if (rob.anyOnBlack) {
+        const fBlk = rob.irBlack[0] || rob.irBlack[1];
+        const rBlk = rob.irBlack[2] || rob.irBlack[3];
+        const sideLbl = (fBlk && rBlk) ? 'IR หน้า+หลัง' : (rBlk ? 'IR หลัง (BL/BR)' : 'IR หน้า (FL/FR)');
         ban.className = 'flex-1 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-500 font-semibold';
-        ban.textContent = `📐 แผง IR หน้าแตะขอบดำกำลังปรับตรง (ล้ออยู่พื้นขาว • ${m.blackTouchS.toFixed(1)}s / 5.0s)`;
+        ban.textContent = `📐 ${sideLbl} แตะขอบดำกำลังปรับตรง (ล้ออยู่พื้นขาว • ${m.blackTouchS.toFixed(1)}s / 5.0s)`;
       } else {
         ban.className = 'flex-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-emerald-500 font-semibold';
         ban.textContent = score === 100
@@ -4354,28 +4489,36 @@
 
       document.getElementById('btnPause').textContent = m.paused ? '▶ ต่อ' : '⏸ พัก';
 
-      // Telemetry tab
-      const names = ['A0 FL', 'A1 ML', 'A2 MR', 'A3 FR'];
-      document.getElementById('irMeterGrid').innerHTML = names.map((n, i) => {
-        const v = rob.irRaw[i];
-        const blk = rob.irBlack[i];
+      // Telemetry tab — 2x2 Physical Top-Down Robot Corner Layout:
+      //   Top row:    [A0 ซ้ายบน FL]   [A1 ขวาบน FR]
+      //   Bottom row: [A3 ล่างซ้าย BL] [A2 ล่างขวา BR]
+      const cornerOrder = [0, 1, 3, 2];
+      document.getElementById('irMeterGrid').innerHTML = cornerOrder.map(idx => {
+        const c = IR_CORNERS[idx];
+        const v = rob.irRaw[idx];
+        const blk = rob.irBlack[idx];
         const hPct = Math.max(8, Math.min(100, Math.round((v / 4095) * 100)));
         return `
-          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-1.5">
-            <div class="text-xs font-bold">${n}</div>
-            <div class="h-12 w-4 mx-auto my-1 rounded bg-slate-700/30 flex items-end overflow-hidden">
+          <div class="rounded-lg border ${blk ? 'border-rose-500/60 bg-rose-500/10' : 'border-[var(--border)] bg-[var(--card)]'} p-1.5">
+            <div class="text-xs font-bold">${c.code}</div>
+            <div class="text-xs text-[var(--muted-foreground)]">${c.label}</div>
+            <div class="h-9 w-4 mx-auto my-1 rounded bg-slate-700/30 flex items-end overflow-hidden">
               <div class="w-full ${blk ? 'bg-rose-500' : 'bg-emerald-500'}" style="height:${hPct}%"></div>
             </div>
-            <div class="font-mono text-xs">${v}</div>
-            <div class="text-xs font-bold ${blk ? 'text-rose-500' : 'text-emerald-500'}">${blk ? 'ดำ' : 'ขาว'}</div>
+            <div class="flex items-center justify-center gap-1.5 text-xs">
+              <span class="font-mono">${v}</span>
+              <span class="font-bold ${blk ? 'text-rose-500' : 'text-emerald-500'}">${blk ? 'ดำ' : 'ขาว'}</span>
+            </div>
           </div>
         `;
       }).join('');
 
-      const anyIr = rob.irBlack.some(Boolean);
+      const fAny = rob.irBlack[0] || rob.irBlack[1];
+      const rAny = rob.irBlack[2] || rob.irBlack[3];
+      const anyIr = fAny || rAny;
       const allIr = rob.irBlack.every(Boolean);
       const stIr = document.getElementById('telIrState');
-      stIr.textContent = allIr ? 'BLACK HOLE' : (anyIr ? 'BORDER' : 'SAFE WHITE');
+      stIr.textContent = allIr ? 'BLACK HOLE' : (fAny && rAny ? 'F+R BORDER' : (fAny ? 'FRONT BORDER' : (rAny ? 'REAR BORDER' : 'SAFE WHITE')));
       stIr.className = `px-2 py-0.5 rounded-full text-xs font-bold ${
         allIr ? 'bg-rose-500/20 text-rose-500' : (anyIr ? 'bg-amber-500/20 text-amber-500' : 'bg-emerald-500/15 text-emerald-500')
       }`;
