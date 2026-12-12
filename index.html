@@ -3498,12 +3498,21 @@
           }
 
           const firstNext = (lookSteps && lookSteps.length) ? lookSteps[0] : null;
+          const secondNext = (lookSteps && lookSteps.length > 1) ? lookSteps[1] : null;
           const oppD = (curD + 2) & 3;
 
-          // Case B: Pass-Through Rear Drop (when next move drives straight THROUGH our Front green half!)
-          if (v.dropChoice === 1 && remRear > 0 &&
+          // Case B1: Pass-Through Rear Drop (facing greenSide, next move drives straight THROUGH greenSide!)
+          const passThroughFront = (v.dropChoice === 1 && remRear > 0 &&
               firstNext && firstNext.kind === 'move' && firstNext.dir === curD && firstNext.terrain === 1 &&
-              canStepFlatSafe(curC, curR, curD)) {
+              canStepFlatSafe(curC, curR, curD));
+
+          // Case B2: Doorway Escape Pass-Through Rear Drop (rear faces greenSide AND next leg turns 180° to exit through greenSide!)
+          const doorwayEscapeRear = (v.dropChoice === 2 && remRear > 0 &&
+              firstNext && firstNext.kind === 'turn' && firstNext.toDir === oppD &&
+              secondNext && secondNext.kind === 'move' && secondNext.dir === oppD && secondNext.terrain === 1 &&
+              canStepFlatSafe(curC, curR, oppD));
+
+          if (passThroughFront) {
             const axisOff = NAV_DIRS[curD].dc * offX + NAV_DIRS[curD].dr * offY;
             outBlocks.push(makeBlock('fwd_mm', { mm: 195 - axisOff, speed: 50, guard: false }));
             outBlocks.push(makeBlock('drop_rear'));
@@ -3515,6 +3524,22 @@
             recordSimEdge(curC, curR, firstNext.toC, firstNext.toR);
             curC = firstNext.toC;
             curR = firstNext.toR;
+            cellsSinceAlign++;
+          } else if (doorwayEscapeRear) {
+            // Turn 180° while still empty, then drop cube BEHIND robot as it exits through the doorway!
+            outBlocks.push(makeBlock('turn_right', { deg: 180, speed: 45 }));
+            curD = oppD;
+            const axisOff = NAV_DIRS[curD].dc * offX + NAV_DIRS[curD].dr * offY;
+            outBlocks.push(makeBlock('fwd_mm', { mm: 195 - axisOff, speed: 50, guard: false }));
+            outBlocks.push(makeBlock('drop_rear'));
+            outBlocks.push(makeBlock('fwd_mm', { mm: 105, speed: 50, guard: true }));
+            if (NAV_DIRS[curD].dc !== 0) offX = 0;
+            else offY = 0;
+            remRear--;
+            droppedHazards.set(`${tgt.c},${tgt.r}`, tgt.frontDir);
+            recordSimEdge(curC, curR, secondNext.toC, secondNext.toR);
+            curC = secondNext.toC;
+            curR = secondNext.toR;
             cellsSinceAlign++;
           } else if (v.dropChoice === 1) {
             // Front drop -> pull cleanly BACK away from cube before any turn!
@@ -3531,10 +3556,14 @@
               recordSimEdge(curC, curR, bc, br);
               curC = bc; curR = br;
             } else {
-              // Pocket wall directly behind: micro-shift 35 mm away from Front cube to clear 90-deg turn corners!
-              outBlocks.push(makeBlock('bwd_mm', { mm: 35, speed: 38 }));
-              offX += NAV_DIRS[oppD].dc * 35;
-              offY += NAV_DIRS[oppD].dr * 35;
+              // Pocket wall directly behind: cap total intra-cell offset at 36 mm so wheels NEVER touch wall!
+              const curAxisOff = NAV_DIRS[oppD].dc * offX + NAV_DIRS[oppD].dr * offY;
+              const shiftMm = Math.max(0, 36 - curAxisOff);
+              if (shiftMm >= 10) {
+                outBlocks.push(makeBlock('bwd_mm', { mm: shiftMm, speed: 38 }));
+                offX += NAV_DIRS[oppD].dc * shiftMm;
+                offY += NAV_DIRS[oppD].dr * shiftMm;
+              }
             }
           } else {
             // Rear drop -> pull cleanly FORWARD away from cube before any turn!
@@ -3553,10 +3582,14 @@
                 recordSimEdge(curC, curR, fc, fr);
                 curC = fc; curR = fr;
               } else {
-                // Pocket wall directly ahead: micro-shift 35 mm away from Rear cube (still 13 mm clear of black border!)
-                outBlocks.push(makeBlock('fwd_mm', { mm: 35, speed: 38, guard: false }));
-                offX += NAV_DIRS[curD].dc * 35;
-                offY += NAV_DIRS[curD].dr * 35;
+                // Pocket wall directly ahead: cap total intra-cell offset at 36 mm so wheels NEVER touch wall!
+                const curAxisOff = NAV_DIRS[curD].dc * offX + NAV_DIRS[curD].dr * offY;
+                const shiftMm = Math.max(0, 36 - curAxisOff);
+                if (shiftMm >= 10) {
+                  outBlocks.push(makeBlock('fwd_mm', { mm: shiftMm, speed: 38, guard: false }));
+                  offX += NAV_DIRS[curD].dc * shiftMm;
+                  offY += NAV_DIRS[curD].dr * shiftMm;
+                }
               }
             }
           }
